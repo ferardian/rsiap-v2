@@ -272,11 +272,16 @@
               <i class="fas fa-filter me-1"></i>{{ filters.status_lanjut === 'Ranap' ? 'Rawat Inap' : 'Rawat Jalan' }}
             </span>
           </div>
-          <div>
-            <button class="btn btn-sm btn-success text-white rounded-3 text-nowrap px-3 shadow-sm fw-bold" style="width: auto !important; max-width: fit-content;" @click="exportExcel">
-              <i class="fas fa-file-excel me-1"></i> Ekspor Excel
+            <button 
+              class="btn btn-sm btn-success text-white rounded-3 text-nowrap px-3 shadow-sm fw-bold" 
+              style="width: auto !important; max-width: fit-content;" 
+              @click="exportExcel"
+              :disabled="exportLoading || loading || items.length === 0"
+            >
+              <i v-if="exportLoading" class="fas fa-spinner fa-spin me-1"></i>
+              <i v-else class="fas fa-file-excel me-1"></i>
+              <span>{{ exportLoading ? 'Mengekspor Semua Data...' : 'Ekspor Excel' }}</span>
             </button>
-          </div>
         </div>
 
         <!-- Loading State -->
@@ -436,6 +441,7 @@ export default {
 
     return {
       loading: true,
+      exportLoading: false,
       searchTimeout: null,
       activeTab: 'total_obat_keluar',
       filters: {
@@ -659,17 +665,53 @@ export default {
       return icons[key] || '📋'
     },
     async exportExcel() {
-      if (!this.items || this.items.length === 0) {
+      if (!this.pagination.total && (!this.items || this.items.length === 0)) {
         window.alert('Tidak ada data untuk diekspor')
         return
       }
 
+      this.exportLoading = true
       try {
+        const endpointMap = {
+          total_obat_keluar: '/laporan/ringkasan-farmasi/total-obat-keluar',
+          pemberian_obat: '/laporan/ringkasan-farmasi/pemberian-obat',
+          resep_pulang: '/laporan/ringkasan-farmasi/resep-pulang',
+          penerimaan: '/laporan/ringkasan-farmasi/penerimaan',
+          penjualan_bebas: '/laporan/ringkasan-farmasi/penjualan-bebas',
+          pengeluaran_bhp: '/laporan/ringkasan-farmasi/pengeluaran-bhp',
+          retur_jual: '/laporan/ringkasan-farmasi/retur-jual',
+          piutang_obat: '/laporan/ringkasan-farmasi/piutang-obat',
+          hibah: '/laporan/ringkasan-farmasi/hibah',
+          pengajuan: '/laporan/ringkasan-farmasi/pengajuan',
+          biaya_pasien: '/laporan/ringkasan-farmasi/biaya-pasien-per-tanggal'
+        }
+
+        const endpoint = endpointMap[this.activeTab] || endpointMap['total_obat_keluar']
+
+        const params = {
+          tgl_awal: this.filters.tgl_awal,
+          tgl_akhir: this.filters.tgl_akhir,
+          kd_bangsal: this.filters.kd_bangsal,
+          status_lanjut: this.filters.status_lanjut,
+          kd_pj: this.filters.kd_pj,
+          kode_suplier: this.filters.kode_suplier,
+          search: this.filters.search,
+          per_page: -1
+        }
+
+        const res = await api.get(endpoint, { params })
+        const allItems = (res.data && res.data.data) ? res.data.data : []
+
+        if (allItems.length === 0) {
+          window.alert('Tidak ada data untuk diekspor')
+          return
+        }
+
         const XLSX = await import('xlsx')
         let exportData = []
 
         if (this.activeTab === 'biaya_pasien') {
-          exportData = this.items.map((item, idx) => ({
+          exportData = allItems.map((item, idx) => ({
             'No': idx + 1,
             'Tanggal': item.tgl_perawatan,
             'No. Rawat': item.no_rawat,
@@ -682,7 +724,7 @@ export default {
             'Total Biaya Obat (Rp)': parseFloat(item.total_nominal || 0)
           }))
         } else {
-          exportData = this.items.map((item, idx) => {
+          exportData = allItems.map((item, idx) => {
             const row = {
               'No': idx + 1,
               'Kode Barang': item.kode_brng,
@@ -713,6 +755,8 @@ export default {
       } catch (err) {
         console.error('Error export excel:', err)
         window.alert('Gagal mengekspor data ke Excel')
+      } finally {
+        this.exportLoading = false
       }
     }
   }
