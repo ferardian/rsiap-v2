@@ -462,16 +462,31 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <!-- Barang Farmasi -->
                 <div class="sm:col-span-2 lg:col-span-1">
-                  <label class="modal-form-label">Obat Farmasi SIMRS <span class="text-rose-500">*</span></label>
+                  <label class="modal-form-label flex items-center justify-between">
+                    <span>Obat Farmasi SIMRS <span class="text-rose-500">*</span></span>
+                    <span v-if="!isEditMapping" class="text-[10px] font-normal text-slate-400">Klik / ketik untuk lookup databarang</span>
+                  </label>
                   <div class="relative">
-                    <input 
-                      type="text" 
-                      v-model="searchItemQuery" 
-                      class="modal-form-input mb-1"
-                      placeholder="Ketik nama obat untuk mencari..."
-                      @input="searchAvailableItems"
-                      :disabled="isEditMapping"
-                    >
+                    <div class="flex gap-1.5 mb-1">
+                      <input 
+                        type="text" 
+                        v-model="searchItemQuery" 
+                        class="modal-form-input flex-1"
+                        placeholder="Klik atau ketik nama obat (databarang)..."
+                        @focus="loadAvailableItems(true)"
+                        @input="searchAvailableItems"
+                        :disabled="isEditMapping"
+                      >
+                      <button
+                        v-if="!isEditMapping"
+                        type="button"
+                        @click="itemSuggestions.length > 0 ? (itemSuggestions = []) : loadAvailableItems(true)"
+                        class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 shrink-0"
+                        title="Lihat daftar vaksin dari databarang"
+                      >
+                        <i class="fas fa-list"></i>
+                      </button>
+                    </div>
                     <!-- Dropdown suggest -->
                     <div v-if="itemSuggestions.length > 0 && !isEditMapping" class="item-suggestions-box">
                       <div 
@@ -480,7 +495,11 @@
                         class="suggestion-row"
                         @click="selectItem(sug)"
                       >
-                        <div class="font-bold text-slate-800 text-xs">{{ sug.nama_brng }}</div>
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="font-bold text-slate-800 text-xs">{{ sug.nama_brng }}</div>
+                          <span v-if="sug.vaksin_code" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">{{ sug.vaksin_code }}</span>
+                          <span v-else class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Belum</span>
+                        </div>
                         <div class="text-[10px] text-slate-400 font-mono">Kode: {{ sug.kode_brng }} | Satuan: {{ sug.kode_sat }}</div>
                       </div>
                     </div>
@@ -1088,23 +1107,25 @@ export default {
       }
     },
 
+    async loadAvailableItems(force = false) {
+      if (this.isEditMapping) return
+      const q = (this.searchItemQuery || '').trim()
+      if (!force && q.length === 1) return
+      try {
+        const res = await satuSehatService.getAvailableVaccineItems({ search: q })
+        if (res.data && res.data.success) {
+          this.itemSuggestions = res.data.data || []
+        }
+      } catch (err) {
+        console.error('Search item error:', err)
+      }
+    },
+
     searchAvailableItems() {
       clearTimeout(this.searchItemTimeout)
-      if (!this.searchItemQuery || this.searchItemQuery.trim().length < 2) {
-        this.itemSuggestions = []
-        return
-      }
-
-      this.searchItemTimeout = setTimeout(async () => {
-        try {
-          const res = await satuSehatService.getAvailableVaccineItems({ search: this.searchItemQuery })
-          if (res.data && res.data.success) {
-            this.itemSuggestions = res.data.data || []
-          }
-        } catch (err) {
-          console.error('Search item error:', err)
-        }
-      }, 300)
+      this.searchItemTimeout = setTimeout(() => {
+        this.loadAvailableItems(true)
+      }, 250)
     },
 
     selectItem(item) {
@@ -1120,8 +1141,16 @@ export default {
       if (item.vaksin_code) {
         this.formMapping.vaksin_code = item.vaksin_code
       }
-      if (!this.kfaSearchKeyword && item.nama_brng) {
-        this.kfaSearchKeyword = item.nama_brng.split(' ')[0].replace(/[^a-zA-Z0-9]/g, '')
+      if (item.nama_brng) {
+        const cleanKeyword = item.nama_brng
+          .replace(/vaksin|\(dinkes\)|sh/gi, ' ')
+          .trim()
+          .split(/\s+/)[0]
+          ?.replace(/[^a-zA-Z0-9]/g, '') || ''
+        this.kfaSearchKeyword = cleanKeyword || item.nama_brng.split(' ')[0].replace(/[^a-zA-Z0-9]/g, '')
+        if (!item.vaksin_code || !String(item.vaksin_code).includes('93')) {
+          this.searchKfaVaksin()
+        }
       }
     },
 
