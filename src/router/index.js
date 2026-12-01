@@ -728,6 +728,18 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/satusehat/nutrition-order',
+    name: 'SatuSehatNutritionOrder',
+    component: () => import('../views/satusehat/SatuSehatNutritionOrderView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/satusehat/mapping-nutrition',
+    name: 'SatuSehatMappingNutrition',
+    component: () => import('../views/satusehat/SatuSehatMappingNutritionView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/satusehat/allergy',
     name: 'SatuSehatAllergy',
     component: () => import('../views/satusehat/SatuSehatAllergyView.vue'),

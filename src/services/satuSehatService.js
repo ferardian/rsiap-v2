@@ -296,6 +296,26 @@ export const satuSehatService = {
   },
   getAvailableVaccineItems(params) {
     return api.get('/satusehat/immunization/available-items', { params })
+  },
+
+  // Nutrition Order Pasien (NutritionOrder)
+  getNutritionOrders(params) {
+    return api.get('/satusehat/nutrition-order', { params })
+  },
+  sendSingleNutritionOrder(data) {
+    return api.post('/satusehat/nutrition-order/send', data)
+  },
+  syncNutritionOrder(data) {
+    return api.post('/satusehat/nutrition-order/sync', data)
+  },
+  getNutritionMappings(params) {
+    return api.get('/satusehat/nutrition-order/mapping', { params })
+  },
+  saveNutritionMapping(data) {
+    return api.post('/satusehat/nutrition-order/mapping', data)
+  },
+  deleteNutritionMapping(id) {
+    return api.delete('/satusehat/nutrition-order/mapping/' + id)
   }
 }
 

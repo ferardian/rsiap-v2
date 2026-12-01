@@ -111,7 +111,9 @@ const currentPageTitle = computed(() => {
     '/admin/face-master': 'Admin > Manajemen Face Master',
     '/diklit/penelitian': 'Diklit > Permohonan Data Penelitian',
     '/diklit/penelitian/laporan-sla': 'Diklit > Laporan SLA',
-    '/satusehat/mapping-radiology': 'SatuSehat > Mapping Radiologi'
+    '/satusehat/mapping-radiology': 'SatuSehat > Mapping Radiologi',
+    '/satusehat/nutrition-order': 'SatuSehat > Order Nutrisi (NutritionOrder)',
+    '/satusehat/mapping-nutrition': 'SatuSehat > Mapping SNOMED Nutrisi'
   }
   
   // Check if exact match exists
