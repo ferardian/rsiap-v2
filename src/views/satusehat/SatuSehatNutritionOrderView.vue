@@ -104,10 +104,10 @@
             <option value="unsynced">Belum Sync</option>
           </select>
 
-          <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
-            <input type="date" v-model="filters.tglAwal" @change="fetchData(true)" class="bg-transparent text-xs text-slate-700 outline-none">
+          <div class="flex items-center gap-1.5 bg-slate-50 border border-solid border-slate-200 rounded-lg px-2 py-1">
+            <input type="date" v-model="filters.tglAwal" @change="fetchData(true)" class="filter-date-input">
             <span class="text-slate-400 text-xs">s/d</span>
-            <input type="date" v-model="filters.tglAkhir" @change="fetchData(true)" class="bg-transparent text-xs text-slate-700 outline-none">
+            <input type="date" v-model="filters.tglAkhir" @change="fetchData(true)" class="filter-date-input">
           </div>
         </div>
       </div>
@@ -231,7 +231,7 @@
                 <div class="inline-flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
+                    class="btn-row-json"
                     @click="openJsonPreview(item)"
                     title="Preview Payload JSON FHIR R4"
                   >
@@ -239,8 +239,8 @@
                   </button>
                   <button
                     type="button"
-                    class="px-2.5 py-1 rounded-lg text-white text-[11px] font-semibold disabled:opacity-50"
-                    :class="item.id_nutrition_order ? 'bg-sky-600 hover:bg-sky-700' : 'bg-emerald-600 hover:bg-emerald-700'"
+                    class="btn-row-action"
+                    :class="item.id_nutrition_order ? 'btn-update' : 'btn-send'"
                     :disabled="singleLoadingKey === itemRowKey(item) || !item.id_encounter || !item.no_ktp || !item.ktppraktisi"
                     @click="handleSendSingle(item)"
                   >
@@ -260,7 +260,7 @@
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+            class="btn-page-nav"
             :disabled="pagination.current_page <= 1"
             @click="changePage(pagination.current_page - 1)"
           >
@@ -269,7 +269,7 @@
           <span class="px-2 font-semibold text-slate-700">Hal {{ pagination.current_page }} / {{ pagination.last_page }}</span>
           <button
             type="button"
-            class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+            class="btn-page-nav"
             :disabled="pagination.current_page >= pagination.last_page"
             @click="changePage(pagination.current_page + 1)"
           >
@@ -369,8 +369,8 @@
                 </div>
               </div>
               <div class="flex justify-end gap-2 mt-3">
-                <button type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold" @click="resetFormMapping">Reset</button>
-                <button type="button" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold" :disabled="saveMappingLoading" @click="saveMapping">
+                <button type="button" class="btn-reset-form" @click="resetFormMapping">Reset</button>
+                <button type="button" class="btn-save-mapping" :disabled="saveMappingLoading" @click="saveMapping">
                   <i class="fas fa-save mr-1"></i> Simpan Pemetaan
                 </button>
               </div>
@@ -405,8 +405,8 @@
                       <span v-if="!m.exclude_food_code && !m.nutrient_code">-</span>
                     </td>
                     <td class="py-2 px-3 text-center whitespace-nowrap">
-                      <button type="button" class="text-sky-600 hover:text-sky-800 mr-2" @click="editMapping(m)"><i class="fas fa-edit"></i></button>
-                      <button type="button" class="text-rose-600 hover:text-rose-800" @click="deleteMapping(m)"><i class="fas fa-trash"></i></button>
+                      <button type="button" class="btn-icon-edit mr-1.5" @click="editMapping(m)"><i class="fas fa-edit"></i></button>
+                      <button type="button" class="btn-icon-delete" @click="deleteMapping(m)"><i class="fas fa-trash"></i></button>
                     </td>
                   </tr>
                 </tbody>
@@ -765,28 +765,205 @@ export default {
 
 <style scoped>
 .btn-header-action {
-  @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 .btn-mapping {
-  @apply bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50;
+  background: #ffffff;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+.btn-mapping:hover {
+  background: #ecfdf5;
 }
 .btn-refresh {
-  @apply bg-white text-slate-600 border border-slate-200 hover:bg-slate-50;
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+.btn-refresh:hover {
+  background: #f8fafc;
 }
 .btn-sync {
-  @apply bg-emerald-600 text-white hover:bg-emerald-700;
+  background: #059669;
+  color: #ffffff;
+  border: none;
+}
+.btn-sync:hover:not(:disabled) {
+  background: #047857;
 }
 .filter-search-input {
-  @apply w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 12px 6px 32px;
+  font-size: 12px;
+  background: #f8fafc;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+.filter-search-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
 }
 .filter-select {
-  @apply text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-emerald-500;
+  font-size: 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: #334155;
+  cursor: pointer;
+}
+.filter-select:focus {
+  outline: none;
+  border-color: #059669;
+}
+.filter-date-input {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: #334155;
+  outline: none;
+}
+.btn-row-json {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-row-json:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.btn-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-row-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-send {
+  background: #059669;
+}
+.btn-send:hover:not(:disabled) {
+  background: #047857;
+}
+.btn-update {
+  background: #0284c7;
+}
+.btn-update:hover:not(:disabled) {
+  background: #0369a1;
+}
+.btn-page-nav {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+}
+.btn-page-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .modal-form-label {
-  @apply block text-[11px] font-semibold text-slate-600 mb-1;
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 4px;
 }
 .modal-form-input {
-  @apply w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+.modal-form-input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
+}
+.btn-reset-form {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-reset-form:hover {
+  background: #e2e8f0;
+}
+.btn-save-mapping {
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: #059669;
+  color: #ffffff;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-save-mapping:hover:not(:disabled) {
+  background: #047857;
+}
+.btn-icon-edit,
+.btn-icon-delete {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.btn-icon-edit {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.btn-icon-delete {
+  background: #ffe4e6;
+  color: #be123c;
 }
 </style>
 

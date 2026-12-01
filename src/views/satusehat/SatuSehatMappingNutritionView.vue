@@ -16,14 +16,14 @@
       <div class="flex items-center gap-2">
         <router-link
           to="/satusehat/nutrition-order"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 shadow-sm no-underline"
+          class="btn-nav-back no-underline"
         >
           <i class="fas fa-arrow-left text-xs"></i>
           <span>Monitoring NutritionOrder</span>
         </router-link>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 shadow-sm"
+          class="btn-nav-refresh"
           @click="loadMappings"
           :disabled="loading"
         >
@@ -94,10 +94,10 @@
       </div>
 
       <div class="flex justify-end gap-2 mt-4">
-        <button type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold" @click="resetForm">
+        <button type="button" class="btn-reset-form" @click="resetForm">
           Reset
         </button>
-        <button type="button" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50" :disabled="saving" @click="saveMapping">
+        <button type="button" class="btn-save-mapping" :disabled="saving" @click="saveMapping">
           <i class="fas mr-1" :class="saving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
           {{ isEdit ? 'Perbarui Mapping' : 'Simpan Mapping' }}
         </button>
@@ -112,7 +112,7 @@
           type="text"
           v-model="search"
           @input="loadMappings"
-          class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg w-64 focus:outline-none focus:border-emerald-500"
+          class="table-search-input"
           placeholder="Cari kode lokal / SNOMED..."
         >
       </div>
@@ -161,10 +161,10 @@
                 <span v-else class="text-slate-400">-</span>
               </td>
               <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                <button type="button" class="px-2 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 mr-1" @click="editItem(m)" title="Edit">
+                <button type="button" class="btn-icon-edit mr-1.5" @click="editItem(m)" title="Edit">
                   <i class="fas fa-edit"></i>
                 </button>
-                <button type="button" class="px-2 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100" @click="deleteItem(m)" title="Hapus">
+                <button type="button" class="btn-icon-delete" @click="deleteItem(m)" title="Hapus">
                   <i class="fas fa-trash"></i>
                 </button>
               </td>
@@ -298,11 +298,112 @@ export default {
 </script>
 
 <style scoped>
+.btn-nav-back,
+.btn-nav-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.btn-nav-back:hover,
+.btn-nav-refresh:hover {
+  background: #f8fafc;
+}
 .form-label-sm {
-  @apply block text-[11px] font-semibold text-slate-600 mb-1;
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 4px;
 }
 .form-input-sm {
-  @apply w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+.form-input-sm:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.15);
+}
+.table-search-input {
+  width: 260px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: #f8fafc;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.table-search-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: #059669;
+}
+.btn-reset-form {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-reset-form:hover {
+  background: #e2e8f0;
+}
+.btn-save-mapping {
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: #059669;
+  color: #ffffff;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-save-mapping:hover:not(:disabled) {
+  background: #047857;
+}
+.btn-save-mapping:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-icon-edit,
+.btn-icon-delete {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.btn-icon-edit {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.btn-icon-delete {
+  background: #ffe4e6;
+  color: #be123c;
 }
 </style>
 
