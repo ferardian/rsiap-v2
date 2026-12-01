@@ -490,6 +490,46 @@
                   </div>
                 </div>
 
+                <!-- Lookup KFA Kemenkes -->
+                <div class="p-2.5 rounded-lg bg-teal-50/70 border border-teal-200/80">
+                  <label class="modal-form-label text-teal-800 flex items-center justify-between">
+                    <span>Lookup KFA Kemenkes (Otomatis)</span>
+                    <span class="text-[10px] font-normal text-teal-600">Kode wajib 93xxxxxx</span>
+                  </label>
+                  <div class="flex gap-1.5 mt-1">
+                    <input
+                      type="text"
+                      v-model="kfaSearchKeyword"
+                      @keyup.enter.prevent="searchKfaVaksin"
+                      class="modal-form-input flex-1 text-xs"
+                      placeholder="Cari vaksin di KFA (mis: Hepatitis B, BCG, Polio)..."
+                    >
+                    <button
+                      type="button"
+                      @click="searchKfaVaksin"
+                      :disabled="kfaSearchLoading || !kfaSearchKeyword"
+                      class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                    >
+                      <i class="fas" :class="kfaSearchLoading ? 'fa-spinner fa-spin' : 'fa-search'"></i>
+                      <span>Cari</span>
+                    </button>
+                  </div>
+                  <div v-if="kfaResults.length > 0" class="mt-2 max-h-44 overflow-y-auto bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 shadow-sm">
+                    <div
+                      v-for="kfa in kfaResults"
+                      :key="kfa.kfa_code"
+                      @click="selectKfaVaksin(kfa)"
+                      class="px-2.5 py-2 hover:bg-teal-50 cursor-pointer transition-colors"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-mono font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{{ kfa.kfa_code }}</span>
+                        <span v-if="kfa.dosage_form?.name" class="text-[10px] text-slate-400 truncate">{{ kfa.dosage_form.name }}</span>
+                      </div>
+                      <div class="text-xs font-semibold text-slate-700 mt-0.5">{{ kfa.name }}</div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Kode Vaksin KFA / CVX -->
                 <div>
                   <label class="modal-form-label">Kode KFA / CVX <span class="text-rose-500">*</span></label>
@@ -497,9 +537,9 @@
                     type="text" 
                     v-model="formMapping.vaksin_code" 
                     class="modal-form-input" 
-                    placeholder="e.g. 93001282, VG45, 198"
+                    placeholder="e.g. 93001282"
                   >
-                  <div class="text-[10px] text-slate-400 mt-0.5">Kode KFA Produk / Grup Vaksin (VG*) atau CVX</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">Wajib kode KFA Produk (93xxxxxx) untuk SatuSehat</div>
                 </div>
 
                 <!-- Display Vaksin -->
@@ -681,6 +721,9 @@ export default {
       searchItemQuery: '',
       itemSuggestions: [],
       searchItemTimeout: null,
+      kfaSearchKeyword: '',
+      kfaSearchLoading: false,
+      kfaResults: [],
       
       formMapping: {
         kode_brng: '',
@@ -773,9 +816,14 @@ export default {
           reference: `Encounter/${item.id_encounter || 'belum-ada-encounter'}`
         },
         occurrenceDateTime: `${item.tgl_perawatan}T${item.jam || '09:00:00'}+07:00`,
-        recorded: item.tgl_perawatan,
+        recorded: `${item.tgl_perawatan}T${item.jam || '09:00:00'}+07:00`,
         primarySource: true,
-        lotNumber: item.no_batch && item.no_batch.trim() !== '' ? item.no_batch.trim() : '-',
+        lotNumber: item.lot_number_display || (item.no_batch && item.no_batch.trim() !== '' ? item.no_batch.trim() : '-'),
+        expirationDate:
+          item.expiration_date ||
+          (item.expire_batch && item.expire_batch !== '0000-00-00' ? item.expire_batch : null) ||
+          (item.expire_barang && item.expire_barang !== '0000-00-00' ? item.expire_barang : null) ||
+          'Belum ada tanggal ED',
         route: {
           coding: [
             {
@@ -1072,6 +1120,41 @@ export default {
       if (item.vaksin_code) {
         this.formMapping.vaksin_code = item.vaksin_code
       }
+      if (!this.kfaSearchKeyword && item.nama_brng) {
+        this.kfaSearchKeyword = item.nama_brng.split(' ')[0].replace(/[^a-zA-Z0-9]/g, '')
+      }
+    },
+
+    async searchKfaVaksin() {
+      const kw = (this.kfaSearchKeyword || '').trim()
+      if (!kw) return
+
+      this.kfaSearchLoading = true
+      this.kfaResults = []
+      try {
+        const response = await satuSehatService.searchKfa({
+          keyword: kw,
+          product_type: 'farmasi',
+        })
+        const items = response.data?.data?.items?.data || []
+        if (items.length > 0) {
+          this.kfaResults = items
+        } else {
+          Swal.fire('Tidak Ditemukan', 'Produk vaksin tidak ditemukan di KFA dengan kata kunci tersebut.', 'info')
+        }
+      } catch (err) {
+        console.error('KFA search error:', err)
+        Swal.fire('Error', 'Gagal mencari data KFA ke Kemenkes.', 'error')
+      } finally {
+        this.kfaSearchLoading = false
+      }
+    },
+
+    selectKfaVaksin(kfa) {
+      this.formMapping.vaksin_code = kfa.kfa_code
+      this.formMapping.vaksin_display = kfa.name
+      this.formMapping.vaksin_system = 'http://sys-ids.kemkes.go.id/kfa'
+      this.kfaResults = []
     },
 
     handleRouteChange() {
@@ -1106,12 +1189,16 @@ export default {
       this.formMapping.dose_quantity_system = map.dose_quantity_system || 'http://unitsofmeasure.org'
       this.formMapping.dose_quantity_unit = map.dose_quantity_unit || 'mL'
       this.itemSuggestions = []
+      this.kfaResults = []
+      this.kfaSearchKeyword = (map.nama_brng || '').split(' ')[0].replace(/[^a-zA-Z0-9]/g, '')
     },
 
     resetFormMapping() {
       this.isEditMapping = false
       this.searchItemQuery = ''
       this.itemSuggestions = []
+      this.kfaSearchKeyword = ''
+      this.kfaResults = []
       this.formMapping = {
         kode_brng: '',
         nama_brng: '',
@@ -1130,6 +1217,10 @@ export default {
     async saveMapping() {
       if (!this.formMapping.kode_brng || !this.formMapping.vaksin_code || !this.formMapping.vaksin_display) {
         Swal.fire('Perhatian', 'Mohon lengkapi data barang, kode KFA/CVX, dan display vaksin.', 'warning')
+        return
+      }
+      if ((this.formMapping.vaksin_system || '').includes('kfa') && !String(this.formMapping.vaksin_code).includes('93')) {
+        Swal.fire('Perhatian', 'Kode KFA Vaksin SatuSehat wajib mengandung "93" (contoh: 93001281). Gunakan fitur Lookup KFA di atas untuk memilih kode yang sesuai.', 'warning')
         return
       }
 
