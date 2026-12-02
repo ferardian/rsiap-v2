@@ -56,7 +56,7 @@
                   <p class="activity-subtitle">Jadwal pertemuan yang melibatkan Anda</p>
                 </div>
               </div>
-              <router-link to="/central-archive/undangan" class="btn-activity-action">
+              <router-link v-if="hasUndanganAccess" to="/central-archive/undangan" class="btn-activity-action">
                 <span>Lihat Agenda</span>
                 <i class="fas fa-arrow-right"></i>
               </router-link>
@@ -72,7 +72,7 @@
                 v-for="item in userUpcomingMeetings" 
                 :key="item.id" 
                 class="activity-item cursor-pointer"
-                @click="router.push('/central-archive/undangan')"
+                @click="openAgendaDetail(item)"
               >
                 <div class="activity-badge-time">
                   <span class="badge-day">{{ formatMeetingDay(item.tanggal) }}</span>
@@ -1076,6 +1076,13 @@
         </div>
       </div>
     </div>
+
+    <!-- Detail Undangan Modal (langsung dari Dashboard tanpa masuk daftar undangan) -->
+    <UndanganDetailModal
+      :show="showAgendaDetailModal"
+      :data="selectedAgenda"
+      @close="showAgendaDetailModal = false"
+    />
   </div>
 </template>
 
@@ -1083,9 +1090,11 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useMenuStore } from '../stores/menu'
 import MenuManagementModal from '../components/MenuManagementModal.vue'
 import RoleManagementModal from '../components/RoleManagementModal.vue'
 import UserManagementModal from '../components/UserManagementModal.vue'
+import UndanganDetailModal from './central-archive/components/UndanganDetailModal.vue'
 import departemenService from '../services/departemenService'
 import dashboardService from '../services/dashboardService'
 import { pegawaiService } from '../services/pegawaiService'
@@ -1097,6 +1106,7 @@ import { tindakLanjutService } from '../services/tindakLanjutService'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const menuStore = useMenuStore()
 
 // Bed Availability (Cinema Layout & Compact Pendaftaran Matrix)
 const allBeds = ref([])
@@ -1753,6 +1763,17 @@ const toggleAutoReload = () => {
 const loadingAlerts = ref(false)
 const userUpcomingMeetings = ref([])
 const userActiveTasks = ref([])
+const showAgendaDetailModal = ref(false)
+const selectedAgenda = ref(null)
+
+const hasUndanganAccess = computed(() => {
+  return menuStore.hasMenuPermissionByRoute('/central-archive/undangan')
+})
+
+const openAgendaDetail = (item) => {
+  selectedAgenda.value = item
+  showAgendaDetailModal.value = true
+}
 
 const getCurrentUserNik = () => {
   return authStore.user?.detail?.nik || authStore.user?.data?.detail?.nik || authStore.user?.id_user || authStore.user?.nik || ''
@@ -1854,6 +1875,9 @@ watch(() => authStore.user, (newVal) => {
 // Lifecycle hooks
 onMounted(() => {
   authStore.refreshUserData()
+  if (menuStore.userMenus.length === 0) {
+    menuStore.fetchUserMenus()
+  }
   updateDateTime()
   timeInterval.value = setInterval(updateDateTime, 1000)
   fetchDashboardStats() // Initial load

@@ -841,6 +841,7 @@ const fetchData = async () => {
   loading.value = true
   try {
     const params = {
+      mode: 'sdi',
       month: filter.value.month,
       year: filter.value.year,
       departemen: filter.value.department,
@@ -981,6 +982,7 @@ const fetchSplList = async (page = 1) => {
   splModal.value.filter.page = page
   try {
     const params = {
+      mode: 'sdi',
       date: splModal.value.filter.date,
       departemen: splModal.value.filter.department,
       search: splModal.value.filter.search,

@@ -1571,8 +1571,11 @@ const resetFormPasienBaru = () => {
     alamatpj: '',
     propinsipj: '-',
     kabupatenpj: '-',
+    kecamatanpj: '-',
+    kelurahanpj: '-',
     no_peserta: '',
-    perusahaan_pasien: '-'
+    perusahaan_pasien: '-',
+    nip: ''
   });
   isEditPatientMode.value = false;
 };
@@ -1612,10 +1615,13 @@ const openEditPasienModal = async () => {
   formPasienBaru.kd_pj = p.kd_pj;
   formPasienBaru.pekerjaanpj = p.pekerjaanpj;
   formPasienBaru.alamatpj = p.alamatpj;
-  formPasienBaru.propinsipj = p.propinsipj;
-  formPasienBaru.kabupatenpj = p.kabupatenpj;
+  formPasienBaru.propinsipj = p.propinsipj || '-';
+  formPasienBaru.kabupatenpj = p.kabupatenpj || '-';
+  formPasienBaru.kecamatanpj = p.kecamatanpj || '-';
+  formPasienBaru.kelurahanpj = p.kelurahanpj || '-';
   formPasienBaru.no_peserta = p.no_peserta;
-  formPasienBaru.perusahaan_pasien = p.perusahaan_pasien;
+  formPasienBaru.perusahaan_pasien = p.perusahaan_pasien || '-';
+  formPasienBaru.nip = p.nip || '';
   
   // Set options for regions to show names instead of codes
   if (p.propinsi) propinsiOptions.value = [p.propinsi];
@@ -1623,7 +1629,7 @@ const openEditPasienModal = async () => {
   if (p.kecamatan) kecamatanOptions.value = [p.kecamatan];
   if (p.kelurahan) kelurahanOptions.value = [p.kelurahan];
 
-  await fetchMasterPasien();
+  await fetchPerusahaans();
   
   if (!tambahPasienModal) {
     tambahPasienModal = new window.bootstrap.Modal(document.getElementById('tambahPasienModal'));

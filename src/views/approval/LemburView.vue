@@ -49,8 +49,8 @@
           <div class="filter-item">
             <label>Unit Kerja</label>
             <select v-model="filter.department" class="filter-input" :disabled="loading || isDeptLocked">
-              <option value="all">Semua Unit</option>
-              <option v-for="dept in departments" :key="dept.dep_id" :value="dept.dep_id">
+              <option value="all">{{ isSdiUser ? 'Semua Unit' : 'Semua Unit Bawahan' }}</option>
+              <option v-for="dept in visibleDepartments" :key="dept.dep_id" :value="dept.dep_id">
                 {{ dept.nama }}
               </option>
             </select>
@@ -259,8 +259,8 @@
                 <div class="filter-item">
                   <label>Unit Kerja</label>
                   <select v-model="splModal.filter.department" class="filter-input" :disabled="isDeptLocked" @change="fetchSplList(1)">
-                    <option value="all">Semua Unit</option>
-                    <option v-for="dept in departments" :key="dept.dep_id" :value="dept.dep_id">
+                    <option value="all">{{ isSdiUser ? 'Semua Unit' : 'Semua Unit Bawahan' }}</option>
+                    <option v-for="dept in visibleDepartments" :key="dept.dep_id" :value="dept.dep_id">
                       {{ dept.nama }}
                     </option>
                   </select>
@@ -456,6 +456,9 @@ const tableContainerRef = ref(null)
 const loading = ref(false)
 const lemburList = ref([])
 const departments = ref([])
+const authorizedDepartments = ref([])
+const isSdiApi = ref(null)
+const suppressDeptWatch = ref(false)
 const activeTab = ref('pending_mgr') // pending_mgr, pending_sdi, approved, rejected
 
 watch(activeTab, () => {
@@ -473,9 +476,25 @@ const filter = ref({
   search: ''
 })
 
-// Check if user department is locked
+const isSdiUser = computed(() => {
+  if (isSdiApi.value !== null) return Boolean(isSdiApi.value)
+  return !authStore.userDepartment || authStore.userDepartment === '-'
+})
+
+// Lock only for non-SDI users managing at most a single unit
 const isDeptLocked = computed(() => {
-  return !!authStore.userDepartment && authStore.userDepartment !== '-'
+  return !isSdiUser.value && authorizedDepartments.value.length <= 1
+})
+
+const allowedDeptIds = computed(() => {
+  return authorizedDepartments.value.map(d => d.dep_id)
+})
+
+const visibleDepartments = computed(() => {
+  if (!isSdiUser.value && authorizedDepartments.value.length > 0) {
+    return authorizedDepartments.value
+  }
+  return departments.value
 })
 
 // SPL State variables
@@ -506,11 +525,13 @@ const splForm = ref({
 const employeesForSpl = ref([])
 const searchingEmployees = ref(false)
 
-// Apply default department filter if locked
+// Sync single-department fallback before scope metadata loads
 watch(() => authStore.userDepartment, (newDept) => {
-  if (isDeptLocked.value && newDept && newDept !== '-') {
+  if (authorizedDepartments.value.length === 0 && !isSdiUser.value && newDept && newDept !== '-' && newDept !== 'DIR') {
+    suppressDeptWatch.value = true
     filter.value.department = newDept
     splModal.value.filter.department = newDept
+    nextTick(() => { suppressDeptWatch.value = false })
   }
 }, { immediate: true })
 
@@ -614,19 +635,26 @@ const getInitials = (name) => {
 // Check if user is allowed to approve this item
 const canApprove = (item) => {
   if (item.status === 'PENGAJUAN') {
-    // Unit manager phase: allowed if they are admin/SDI or if they belong to same department
-    if (!isDeptLocked.value) return true
-    
-    // Exception: Allow DM5 coordinator to approve Eni Rusmawati's overtime
-    if (authStore.userDepartment === 'DM5' && item.pegawai?.nik === '2.401.0502') {
-      return true
+    if (isSdiUser.value) return true
+
+    const empNik = item.pegawai?.nik
+    const empDept = item.pegawai?.departemen
+    const hasDm5Scope = authStore.userDepartment === 'DM5' || allowedDeptIds.value.includes('DM5')
+
+    // Exception: Allow DM5 (or superior with DM5 in scope) to approve Eni Rusmawati's overtime (moved from DIR to DM5)
+    if (empNik === '2.401.0502') {
+      return hasDm5Scope
     }
-    
-    return authStore.userDepartment === item.pegawai?.departemen
+
+    if (allowedDeptIds.value.length > 0) {
+      return allowedDeptIds.value.includes(empDept)
+    }
+
+    return authStore.userDepartment === empDept
   }
   if (item.status === 'ACC1') {
-    // SDI approval phase: only allowed for admins/SDI (non-dept-locked)
-    return !isDeptLocked.value
+    // SDI approval phase: only allowed for SDI
+    return isSdiUser.value
   }
   return false
 }
@@ -692,8 +720,8 @@ const parseToMinutes = (durationStr) => {
 }
 
 const handleApprove = async (item) => {
-  // Only enforce cutoff for non-SDI users (isDeptLocked is true)
-  if (isDeptLocked.value && isPastCutoff(item.jam_datang)) {
+  // Only enforce cutoff for non-SDI users
+  if (!isSdiUser.value && isPastCutoff(item.jam_datang)) {
     Swal.fire({
       title: 'Batas Waktu Terlewati',
       text: 'Maaf, batas waktu approval (cutoff) untuk pengajuan lembur ini sudah terlewati (maksimal tanggal 2 bulan berikutnya pukul 23:59).',
@@ -860,6 +888,21 @@ const fetchData = async () => {
     const res = await lemburService.getApprovalList(params)
     if (res.data && res.data.success) {
       lemburList.value = res.data.data.data || []
+      if (typeof res.data.is_sdi === 'boolean') {
+        isSdiApi.value = res.data.is_sdi
+      }
+      if (Array.isArray(res.data.authorized_departments)) {
+        authorizedDepartments.value = res.data.authorized_departments
+        if (!isSdiUser.value && authorizedDepartments.value.length === 1) {
+          const onlyDepId = authorizedDepartments.value[0].dep_id
+          if (filter.value.department !== onlyDepId) {
+            suppressDeptWatch.value = true
+            filter.value.department = onlyDepId
+            splModal.value.filter.department = onlyDepId
+            nextTick(() => { suppressDeptWatch.value = false })
+          }
+        }
+      }
     }
   } catch (error) {
     console.error(error)
@@ -887,6 +930,7 @@ const loadDepartments = async () => {
 }
 
 watch([() => filter.value.month, () => filter.value.year, () => filter.value.department], () => {
+  if (suppressDeptWatch.value) return
   fetchData()
 })
 
@@ -902,14 +946,22 @@ const searchFormEmployees = async (query) => {
       search: query,
       limit: 50
     }
-    if (isDeptLocked.value) {
-      params.departemen = authStore.userDepartment
+    if (isDeptLocked.value && authorizedDepartments.value.length === 1) {
+      params.departemen = authorizedDepartments.value[0].dep_id
     } else if (splModal.value.filter.department && splModal.value.filter.department !== 'all') {
       params.departemen = splModal.value.filter.department
     }
     const res = await pegawaiService.getKaryawanList(params)
     if (res.data && res.data.success) {
-      employeesForSpl.value = res.data.data || []
+      const list = res.data.data || []
+      if (!isSdiUser.value && allowedDeptIds.value.length > 0 && params.departemen === undefined) {
+        employeesForSpl.value = list.filter(p =>
+          allowedDeptIds.value.includes(p.departemen) ||
+          (allowedDeptIds.value.includes('DM5') && p.nik === '2.401.0502')
+        )
+      } else {
+        employeesForSpl.value = list
+      }
     }
   } catch (error) {
     console.error(error)
