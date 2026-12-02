@@ -251,13 +251,26 @@
 
               <!-- Batch & Dosis -->
               <td class="py-3 px-3">
-                <div class="text-[11px] text-slate-700 font-medium flex items-center gap-1">
+                <div class="text-[11px] text-slate-700 font-medium flex items-center flex-wrap gap-1">
                   <span class="text-slate-400 text-[10px]">Batch:</span>
-                  <span class="font-mono font-bold" :class="item.no_batch ? 'text-slate-800' : 'text-amber-600'">
-                    {{ item.no_batch || '(Tanpa Batch)' }}
+                  <span
+                    class="font-mono font-bold"
+                    :class="getDisplayBatch(item) ? 'text-slate-800' : 'text-amber-600'"
+                  >
+                    {{ getDisplayBatch(item) || '(Tanpa Batch)' }}
+                  </span>
+                  <span
+                    v-if="isFallbackBatch(item)"
+                    class="px-1 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 text-[9px] font-semibold leading-none"
+                    title="Diambil otomatis dari data_batch karena transaksi pemberian obat tidak mencatat no_batch"
+                  >
+                    data_batch
                   </span>
                 </div>
-                <div class="text-[10px] text-slate-500 mt-1">
+                <div v-if="item.expiration_date" class="text-[10px] text-slate-500 mt-0.5">
+                  ED: <span class="font-mono font-medium text-slate-700">{{ formatDate(item.expiration_date) }}</span>
+                </div>
+                <div class="text-[10px] text-slate-500 mt-0.5">
                   Dosis: <span class="font-semibold text-slate-800">{{ item.jml }} {{ item.dose_quantity_unit || 'mL' }}</span>
                 </div>
                 <div class="text-[10px] text-slate-500 mt-0.5">
@@ -837,7 +850,7 @@ export default {
         occurrenceDateTime: `${item.tgl_perawatan}T${item.jam || '09:00:00'}+07:00`,
         recorded: `${item.tgl_perawatan}T${item.jam || '09:00:00'}+07:00`,
         primarySource: true,
-        lotNumber: item.lot_number_display || (item.no_batch && item.no_batch.trim() !== '' ? item.no_batch.trim() : '-'),
+        lotNumber: this.getDisplayBatch(item) || '-',
         expirationDate:
           item.expiration_date ||
           (item.expire_batch && item.expire_batch !== '0000-00-00' ? item.expire_batch : null) ||
@@ -929,6 +942,21 @@ export default {
     formatDate(dateStr) {
       if (!dateStr) return '-'
       return dayjs(dateStr).format('DD/MM/YYYY')
+    },
+
+    getDisplayBatch(item) {
+      if (item.no_batch && item.no_batch.trim() !== '') {
+        return item.no_batch.trim()
+      }
+      if (item.lot_number_display && item.lot_number_display.trim() !== '' && item.lot_number_display.trim() !== '-') {
+        return item.lot_number_display.trim()
+      }
+      return ''
+    },
+
+    isFallbackBatch(item) {
+      const hasDirectBatch = item.no_batch && item.no_batch.trim() !== ''
+      return !hasDirectBatch && this.getDisplayBatch(item) !== ''
     },
 
     async fetchData(resetPage = false) {
