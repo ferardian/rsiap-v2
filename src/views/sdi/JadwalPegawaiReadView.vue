@@ -382,11 +382,11 @@ const fetchData = async () => {
     year: filter.value.year, 
     department: filter.value.department, 
     search: filter.value.search,
-    mode: props.allowAllDepartments ? 'readonly-admin' : 'default'
+    mode: props.allowAllDepartments ? 'readonly-admin' : 'final'
   })
 
   try {
-    const fetchMode = props.allowAllDepartments ? 'readonly-admin' : null
+    const fetchMode = props.allowAllDepartments ? 'readonly-admin' : 'final'
     const [schedRes, shiftRes] = await Promise.all([
       jadwalPegawaiService.getSchedule(
         filter.value.month, 
