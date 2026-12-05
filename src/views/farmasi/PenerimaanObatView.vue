@@ -3,14 +3,19 @@
     <!-- Header -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
       <div>
-        <h2 class="mb-1 fw-bold text-dark">Penerimaan Obat (Faktur Pembelian)</h2>
-        <p class="text-muted mb-0 small">Farmasi / Penerimaan Obat — Alur DlgPemesanan &amp; DlgCariPemesanan</p>
+        <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
+          <span class="header-icon-badge">
+            <i class="fas fa-pills"></i>
+          </span>
+          <span>Penerimaan Obat (Faktur Pembelian)</span>
+        </h5>
+        <p class="text-muted mb-0 mt-1" style="font-size: 0.78rem;">Farmasi / Penerimaan Obat — Alur DlgPemesanan &amp; DlgCariPemesanan</p>
       </div>
-      <div class="d-flex align-items-center gap-2">
-        <div class="btn-group" role="group">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="btn-group btn-group-sm" role="group">
           <button
             type="button"
-            class="btn btn-sm fw-semibold"
+            class="btn fw-semibold"
             :class="activeTab === 'input' ? 'btn-primary' : 'btn-outline-primary'"
             @click="activeTab = 'input'"
           >
@@ -18,7 +23,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-sm fw-semibold"
+            class="btn fw-semibold"
             :class="activeTab === 'riwayat' ? 'btn-primary' : 'btn-outline-primary'"
             @click="switchToRiwayat"
           >
@@ -30,10 +35,10 @@
           v-if="activeTab === 'input'"
           @click="simpanTransaksi"
           :disabled="loading"
-          class="btn btn-success d-flex align-items-center fw-semibold"
+          class="btn btn-sm btn-success d-flex align-items-center fw-semibold px-3"
         >
           <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-          <i v-else class="fas fa-save me-2"></i>
+          <i v-else class="fas fa-save me-1"></i>
           Simpan Faktur
         </button>
       </div>
@@ -42,29 +47,31 @@
     <!-- ==================== TAB 1: INPUT PENERIMAAN (DlgPemesanan) ==================== -->
     <div v-show="activeTab === 'input'">
       <!-- Informasi Faktur Form -->
-      <div class="card shadow-sm mb-4 border-0">
-        <div class="card-header bg-primary border-bottom-0 py-3 d-flex justify-content-between align-items-center">
-          <h6 class="text-uppercase fw-bold text-white mb-0">Informasi Faktur &amp; Pengiriman</h6>
-          <button type="button" class="btn btn-sm btn-light text-primary fw-semibold" @click="openSpModal">
-            <i class="fas fa-file-alt me-1"></i> Ambil dari Surat Pemesanan (SP)
+      <div class="card shadow-sm mb-3 border">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+          <h6 class="text-uppercase fw-bold text-dark mb-0" style="font-size: 0.78rem; letter-spacing: 0.03em;">
+            <i class="fas fa-file-alt text-primary me-1"></i> Informasi Faktur &amp; Pengiriman
+          </h6>
+          <button type="button" class="btn btn-sm btn-outline-primary fw-semibold py-1 px-2" style="font-size: 0.75rem;" @click="openSpModal">
+            <i class="fas fa-download me-1"></i> Ambil dari Surat Pemesanan (SP)
           </button>
         </div>
-        <div class="card-body">
-          <div class="row g-3">
+        <div class="card-body py-3 px-3">
+          <div class="row g-2">
             <!-- Col 1 -->
             <div class="col-md-4">
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">No. Faktur <span class="text-danger">*</span></label>
-                <div class="input-group">
+              <div class="mb-2">
+                <label class="form-label compact-label mb-1">No. Faktur <span class="text-danger">*</span></label>
+                <div class="input-group input-group-sm">
                   <input v-model="form.no_faktur" type="text" class="form-control" placeholder="Contoh: PB20261206001">
-                  <button type="button" class="btn btn-outline-secondary" @click="fetchAutoNomor" title="Generate No. Faktur Otomatis (PB+Tgl+Seq)">
+                  <button type="button" class="btn btn-outline-secondary" @click="fetchAutoNomor" title="Generate No. Faktur Otomatis">
                     <i class="fas fa-magic"></i> Auto
                   </button>
                 </div>
               </div>
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">No. Order / SP <span class="text-danger">*</span></label>
-                <div class="input-group">
+              <div class="mb-2">
+                <label class="form-label compact-label mb-1">No. Order / SP <span class="text-danger">*</span></label>
+                <div class="input-group input-group-sm">
                   <input v-model="form.no_order" type="text" class="form-control" placeholder="Contoh: SPM20261206001">
                   <button type="button" class="btn btn-outline-primary" @click="openSpModal" title="Pilih Surat Pemesanan">
                     <i class="fas fa-search"></i>
@@ -72,8 +79,8 @@
                 </div>
               </div>
               <div class="mb-0">
-                <label class="form-label small fw-semibold text-secondary mb-1">Status Pembayaran Awal</label>
-                <select v-model="form.status" class="form-select">
+                <label class="form-label compact-label mb-1">Status Pembayaran Awal</label>
+                <select v-model="form.status" class="form-select form-select-sm">
                   <option value="Belum Dibayar">Belum Dibayar</option>
                   <option value="Titip Faktur">Titip Faktur</option>
                   <option value="Belum Lunas">Belum Lunas</option>
@@ -84,8 +91,8 @@
 
             <!-- Col 2 -->
             <div class="col-md-4">
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">Pilih Supplier <span class="text-danger">*</span></label>
+              <div class="mb-2">
+                <label class="form-label compact-label mb-1">Pilih Supplier <span class="text-danger">*</span></label>
                 <v-select
                   v-model="form.kode_suplier"
                   :reduce="sup => sup.kode_suplier"
@@ -95,8 +102,8 @@
                   :append-to-body="true"
                 />
               </div>
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">Gudang / Lokasi Tujuan <span class="text-danger">*</span></label>
+              <div class="mb-2">
+                <label class="form-label compact-label mb-1">Gudang / Lokasi Tujuan <span class="text-danger">*</span></label>
                 <v-select
                   v-model="form.kd_bangsal"
                   :reduce="gudang => gudang.kd_bangsal"
@@ -105,10 +112,9 @@
                   placeholder="-- Pilih Gudang Tujuan --"
                   :append-to-body="true"
                 />
-                <div class="form-text" style="font-size: 0.75rem;">Stok riil (jumlah2) dan riwayat dimutasikan ke lokasi ini.</div>
               </div>
               <div class="mb-0">
-                <label class="form-label small fw-semibold text-secondary mb-1">Petugas Penerima <span class="text-danger">*</span></label>
+                <label class="form-label compact-label mb-1">Petugas Penerima <span class="text-danger">*</span></label>
                 <v-select
                   v-model="form.nip"
                   :reduce="ptg => ptg.nip"
@@ -122,19 +128,22 @@
 
             <!-- Col 3 -->
             <div class="col-md-4">
-              <div class="row g-2 mb-3">
+              <div class="row g-2 mb-2">
                 <div class="col-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">Tgl Datang / Pesan <span class="text-danger">*</span></label>
-                  <input v-model="form.tgl_pesan" type="date" class="form-control">
+                  <label class="form-label compact-label mb-1">Tgl Datang / Pesan <span class="text-danger">*</span></label>
+                  <input v-model="form.tgl_pesan" type="date" class="form-control form-control-sm">
                 </div>
                 <div class="col-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">Tgl Faktur <span class="text-danger">*</span></label>
-                  <input v-model="form.tgl_faktur" type="date" class="form-control">
+                  <label class="form-label compact-label mb-1">Tgl Faktur <span class="text-danger">*</span></label>
+                  <input v-model="form.tgl_faktur" type="date" class="form-control form-control-sm">
                 </div>
               </div>
-              <div class="mb-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">Tgl Jatuh Tempo <span class="text-danger">*</span></label>
-                <input v-model="form.tgl_tempo" type="date" class="form-control">
+              <div class="mb-2">
+                <label class="form-label compact-label mb-1">Tgl Jatuh Tempo <span class="text-danger">*</span></label>
+                <input v-model="form.tgl_tempo" type="date" class="form-control form-control-sm">
+              </div>
+              <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                <i class="fas fa-info-circle me-1"></i> Stok riil (<code>jumlah2</code>) &amp; riwayat dimutasikan ke gudang tujuan.
               </div>
             </div>
           </div>
@@ -142,14 +151,16 @@
       </div>
 
       <!-- Details Table -->
-      <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-primary d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 gap-md-0 py-3">
-          <h6 class="text-uppercase fw-bold text-white mb-0">Detail Item Diterima</h6>
-          <div class="d-flex flex-wrap flex-md-nowrap gap-2 justify-content-md-end">
-            <button @click="openScanModal" class="btn btn-sm btn-warning text-dark fw-bold shadow-sm">
+      <div class="card shadow-sm border mb-3">
+        <div class="card-header bg-white border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 py-2 px-3">
+          <h6 class="text-uppercase fw-bold text-dark mb-0" style="font-size: 0.78rem; letter-spacing: 0.03em;">
+            <i class="fas fa-boxes text-primary me-1"></i> Detail Item Diterima ({{ items.length }})
+          </h6>
+          <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+            <button @click="openScanModal" class="btn btn-sm btn-warning text-dark fw-semibold py-1 px-2" style="font-size: 0.75rem;">
               <i class="fas fa-robot me-1"></i> Scan Smart Faktur
             </button>
-            <button @click="openBarangModal" class="btn btn-sm btn-light text-primary fw-semibold">
+            <button @click="openBarangModal" class="btn btn-sm btn-primary fw-semibold py-1 px-2" style="font-size: 0.75rem;">
               <i class="fas fa-plus me-1"></i> Tambah Obat / Alkes
             </button>
           </div>
@@ -243,39 +254,39 @@
       </div>
 
       <!-- Summary Box -->
-      <div class="row justify-content-end mb-5">
+      <div class="row justify-content-end mb-4">
         <div class="col-md-5 col-lg-4">
-          <div class="card shadow-sm border-0 border-end border-primary border-4 text-sm" style="font-size: 0.875rem;">
-            <div class="card-body">
-              <div class="d-flex justify-content-between mb-2">
+          <div class="card shadow-sm border" style="font-size: 0.8125rem; border-right: 4px solid #0d6efd !important;">
+            <div class="card-body p-3">
+              <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">Subtotal ({{ items.length }} Item)</span>
                 <span class="fw-semibold">Rp {{ formatRupiah(form.total1) }}</span>
               </div>
-              <div class="d-flex justify-content-between mb-3 text-danger">
+              <div class="d-flex justify-content-between mb-2 text-danger">
                 <span>Total Potongan</span>
                 <span class="fw-semibold">- Rp {{ formatRupiah(form.potongan) }}</span>
               </div>
-              <div class="d-flex justify-content-between pt-3 border-top mb-2 fw-semibold">
+              <div class="d-flex justify-content-between pt-2 border-top mb-2 fw-semibold">
                 <span class="text-muted">Dasar Pengenaan Pajak (DPP)</span>
                 <span>Rp {{ formatRupiah(form.total2) }}</span>
               </div>
               <div class="d-flex justify-content-between align-items-center mb-2 text-muted">
                 <div class="d-flex align-items-center">
                   <span>PPN (%)</span>
-                  <input type="number" min="0" max="100" v-model.number="ppnPercent" @input="recalculate" class="form-control form-control-sm mx-2 text-center" style="width: 60px;">
+                  <input type="number" min="0" max="100" v-model.number="ppnPercent" @input="recalculate" class="form-control form-control-sm mx-2 text-center" style="width: 56px;">
                 </div>
                 <span class="fw-semibold">+ Rp {{ formatRupiah(form.ppn) }}</span>
               </div>
-              <div class="d-flex justify-content-between align-items-center mb-3 text-muted">
+              <div class="d-flex justify-content-between align-items-center mb-2 text-muted">
                 <span>Biaya Meterai</span>
                 <div class="d-flex align-items-center justify-content-end">
                   <span class="me-2">+ Rp</span>
-                  <input type="number" min="0" v-model.number="form.meterai" @input="recalculate" class="form-control form-control-sm text-end" style="width: 90px;">
+                  <input type="number" min="0" v-model.number="form.meterai" @input="recalculate" class="form-control form-control-sm text-end" style="width: 86px;">
                 </div>
               </div>
-              <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-2" style="border-style: dashed !important; border-width: 2px !important; border-color: #dee2e6 !important;">
-                <span class="fw-bold text-dark" style="font-size: 1rem;">TOTAL TAGIHAN</span>
-                <span class="fw-bold text-primary" style="font-size: 1.25rem;">Rp {{ formatRupiah(form.tagihan) }}</span>
+              <div class="d-flex justify-content-between align-items-center pt-2 mt-2" style="border-top: 2px dashed #dee2e6;">
+                <span class="fw-bold text-dark" style="font-size: 0.9rem;">TOTAL TAGIHAN</span>
+                <span class="fw-bold text-primary" style="font-size: 1.1rem;">Rp {{ formatRupiah(form.tagihan) }}</span>
               </div>
             </div>
           </div>
@@ -699,7 +710,7 @@ const fetchMasterData = async () => {
     if (data.success) {
       suppliers.value = data.data.suplier || []
       bangsal_pkp.value = data.data.bangsal || []
-      petugasList.value = data.data.petugas || []
+      petugasList.value = (data.data.petugas || []).filter(p => p.nip && p.nip !== '-')
       if (!form.nip && petugasList.value.length > 0) {
         form.nip = petugasList.value[0].nip
       }
@@ -1141,20 +1152,49 @@ const hapusFaktur = async (row) => {
 </script>
 
 <style scoped>
+.penerimaan-obat-page {
+  font-size: 0.85rem;
+}
+.header-icon-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #e0f2fe;
+  color: #0284c7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+.compact-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+}
 :deep(.vs__dropdown-menu) {
   z-index: 9999 !important;
+  font-size: 0.8125rem;
 }
 :deep(.vs__dropdown-toggle) {
-  min-height: 38px !important;
-  border-radius: 0.375rem;
+  min-height: 31px !important;
+  border-radius: 0.25rem;
   border-color: #dee2e6;
-  padding-bottom: 2px;
+  padding: 0 4px !important;
+  font-size: 0.8125rem;
 }
 :deep(.vs__selected-options) {
-  padding-top: 2px;
+  padding: 0 2px !important;
+}
+:deep(.vs__selected) {
+  margin: 2px 2px 0 !important;
+  font-size: 0.8125rem;
 }
 :deep(.vs__search) {
-  margin-top: 2px;
+  margin-top: 2px !important;
+  font-size: 0.8125rem;
+}
+:deep(.vs__actions) {
+  padding: 2px 6px 0 3px !important;
 }
 .cursor-pointer {
   cursor: pointer;
