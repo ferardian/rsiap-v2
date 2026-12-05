@@ -502,9 +502,19 @@
     <div v-if="showDetailModal && selectedFaktur" class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
       <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
-          <div class="modal-header bg-dark text-white">
+          <div class="modal-header bg-dark text-white d-flex justify-content-between align-items-center">
             <h5 class="modal-title">Detail Faktur: {{ selectedFaktur.no_faktur }}</h5>
-            <button type="button" class="btn-close btn-close-white" @click="showDetailModal = false"></button>
+            <div class="d-flex align-items-center gap-2">
+              <button
+                v-if="!editingBatchEd"
+                type="button"
+                class="btn btn-sm btn-warning text-dark fw-semibold"
+                @click="startEditBatchEd"
+              >
+                <i class="fas fa-edit me-1"></i> Edit Batch &amp; ED
+              </button>
+              <button type="button" class="btn-close btn-close-white" @click="closeDetailModal"></button>
+            </div>
           </div>
           <div class="modal-body small">
             <div class="row g-2 mb-3 bg-light p-3 rounded">
@@ -513,7 +523,10 @@
               <div class="col-md-4"><strong>Gudang:</strong> {{ selectedFaktur.bangsal?.nm_bangsal }}</div>
               <div class="col-md-4"><strong>Tgl Pesan/Faktur/Tempo:</strong> {{ selectedFaktur.tgl_pesan }} / {{ selectedFaktur.tgl_faktur }} / {{ selectedFaktur.tgl_tempo }}</div>
               <div class="col-md-4"><strong>Petugas:</strong> {{ selectedFaktur.petugas?.nama || selectedFaktur.nip }}</div>
-              <div class="col-md-4"><strong>Status:</strong> <span class="badge bg-primary">{{ selectedFaktur.status }}</span></div>
+              <div class="col-md-4"><strong>Status:</strong> <span class="badge" :class="statusBadgeClass(selectedFaktur.status)">{{ selectedFaktur.status }}</span></div>
+            </div>
+            <div v-if="editingBatchEd" class="alert alert-warning py-2 px-3 small mb-2">
+              <i class="fas fa-info-circle me-1"></i> Mode Edit <strong>No. Batch &amp; Tgl ED</strong> aktif (aman untuk faktur berstatus <strong>{{ selectedFaktur.status }}</strong> tanpa mengubah nominal tagihan &amp; jurnal).
             </div>
             <div class="table-responsive">
               <table class="table table-bordered table-sm align-middle">
@@ -526,30 +539,50 @@
                     <th class="text-center">Jml Kecil</th>
                     <th class="text-end">Harga</th>
                     <th class="text-center">Diskon</th>
-                    <th>Batch / ED</th>
+                    <th v-if="!editingBatchEd">Batch / ED</th>
+                    <template v-else>
+                      <th style="width: 150px;">No. Batch</th>
+                      <th style="width: 140px;">Tgl ED</th>
+                      <th class="text-center" style="width: 85px;" title="Update ED ke Master Databarang">Sync ED</th>
+                    </template>
                     <th class="text-end">Total</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(d, i) in selectedFaktur.detail_pesan || []" :key="i">
+                  <tr v-for="(d, i) in (editingBatchEd ? batchEdForm : (selectedFaktur.detail_pesan || []))" :key="i">
                     <td>{{ d.kode_brng }}</td>
-                    <td class="fw-semibold">{{ d.barang?.nama_brng || d.kode_brng }}</td>
+                    <td class="fw-semibold">{{ d.barang?.nama_brng || d.nama_brng || d.kode_brng }}</td>
                     <td>{{ d.kode_sat }}</td>
                     <td class="text-center">{{ d.jumlah }}</td>
                     <td class="text-center">{{ d.jumlah2 }}</td>
                     <td class="text-end">Rp {{ formatRupiah(d.h_pesan) }}</td>
                     <td class="text-center">{{ d.dis }}%</td>
-                    <td>{{ d.no_batch || '-' }} / {{ d.kadaluarsa }}</td>
+                    <td v-if="!editingBatchEd">{{ d.no_batch || '-' }} / {{ d.kadaluarsa }}</td>
+                    <template v-else>
+                      <td><input type="text" v-model="d.no_batch" class="form-control form-control-sm" placeholder="No. Batch"></td>
+                      <td><input type="date" v-model="d.kadaluarsa" class="form-control form-control-sm"></td>
+                      <td class="text-center"><input type="checkbox" v-model="d.update_master_expire" class="form-check-input"></td>
+                    </template>
                     <td class="text-end fw-bold">Rp {{ formatRupiah(d.total) }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div class="text-end mt-2">
-              <span class="me-3">DPP: <strong>Rp {{ formatRupiah(selectedFaktur.total2) }}</strong></span>
-              <span class="me-3">PPN: <strong>Rp {{ formatRupiah(selectedFaktur.ppn) }}</strong></span>
-              <span class="me-3">Meterai: <strong>Rp {{ formatRupiah(selectedFaktur.meterai) }}</strong></span>
-              <span class="fs-6 text-primary">Total Tagihan: <strong>Rp {{ formatRupiah(selectedFaktur.tagihan) }}</strong></span>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <div v-if="editingBatchEd" class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-secondary" @click="editingBatchEd = false" :disabled="savingBatchEd">Batal</button>
+                <button type="button" class="btn btn-sm btn-success fw-semibold" @click="saveBatchEd" :disabled="savingBatchEd">
+                  <span v-if="savingBatchEd" class="spinner-border spinner-border-sm me-1"></span>
+                  <i v-else class="fas fa-save me-1"></i> Simpan Batch &amp; ED
+                </button>
+              </div>
+              <div v-else></div>
+              <div class="text-end">
+                <span class="me-3">DPP: <strong>Rp {{ formatRupiah(selectedFaktur.total2) }}</strong></span>
+                <span class="me-3">PPN: <strong>Rp {{ formatRupiah(selectedFaktur.ppn) }}</strong></span>
+                <span class="me-3">Meterai: <strong>Rp {{ formatRupiah(selectedFaktur.meterai) }}</strong></span>
+                <span class="fs-6 text-primary">Total Tagihan: <strong>Rp {{ formatRupiah(selectedFaktur.tagihan) }}</strong></span>
+              </div>
             </div>
           </div>
         </div>
@@ -1066,6 +1099,59 @@ const historyFilters = reactive({
 })
 const showDetailModal = ref(false)
 const selectedFaktur = ref(null)
+const editingBatchEd = ref(false)
+const savingBatchEd = ref(false)
+const batchEdForm = ref([])
+
+const closeDetailModal = () => {
+  showDetailModal.value = false
+  editingBatchEd.value = false
+  batchEdForm.value = []
+}
+
+const startEditBatchEd = () => {
+  editingBatchEd.value = true
+  batchEdForm.value = (selectedFaktur.value?.detail_pesan || []).map(d => ({
+    kode_brng: d.kode_brng,
+    nama_brng: d.barang?.nama_brng || d.kode_brng,
+    kode_sat: d.kode_sat,
+    jumlah: d.jumlah,
+    jumlah2: d.jumlah2,
+    h_pesan: d.h_pesan,
+    dis: d.dis,
+    total: d.total,
+    old_no_batch: d.no_batch || '',
+    no_batch: d.no_batch || '',
+    kadaluarsa: d.kadaluarsa && d.kadaluarsa !== '0000-00-00' ? d.kadaluarsa : dateToISO(new Date()),
+    update_master_expire: false,
+  }))
+}
+
+const saveBatchEd = async () => {
+  if (!selectedFaktur.value) return
+  savingBatchEd.value = true
+  try {
+    const { data } = await api.patch('/farmasi/penerimaan-obat/batch-ed', {
+      no_faktur: selectedFaktur.value.no_faktur,
+      items: batchEdForm.value.map(i => ({
+        kode_brng: i.kode_brng,
+        old_no_batch: i.old_no_batch,
+        no_batch: i.no_batch,
+        kadaluarsa: i.kadaluarsa,
+        update_master_expire: i.update_master_expire,
+      }))
+    })
+    if (data.success) {
+      selectedFaktur.value = data.data
+      editingBatchEd.value = false
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message, timer: 1600, showConfirmButton: false })
+    }
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message || 'Gagal memperbarui Batch & ED', 'error')
+  } finally {
+    savingBatchEd.value = false
+  }
+}
 
 const switchToRiwayat = () => {
   activeTab.value = 'riwayat'
