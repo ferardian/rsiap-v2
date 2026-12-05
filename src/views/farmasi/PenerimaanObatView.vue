@@ -406,17 +406,12 @@
                 </td>
                 <td class="text-end fw-bold">Rp {{ formatRupiah(row.tagihan) }}</td>
                 <td>
-                  <select
-                    :value="row.status"
-                    @change="changeFakturStatus(row, $event.target.value)"
-                    class="form-select form-select-sm"
-                    style="min-width: 135px;"
+                  <span
+                    class="badge"
+                    :class="statusBadgeClass(row.status)"
                   >
-                    <option value="Belum Dibayar">Belum Dibayar</option>
-                    <option value="Titip Faktur">Titip Faktur</option>
-                    <option value="Belum Lunas">Belum Lunas</option>
-                    <option value="Sudah Dibayar">Sudah Dibayar</option>
-                  </select>
+                    {{ row.status }}
+                  </span>
                 </td>
                 <td class="text-center text-nowrap">
                   <button type="button" class="btn btn-sm btn-outline-info me-1" @click="viewFakturDetail(row.no_faktur)" title="Lihat Detail Item">
@@ -1098,6 +1093,13 @@ const fetchHistory = async (page = 1) => {
   } finally {
     loadingHistory.value = false
   }
+}
+
+const statusBadgeClass = (status) => {
+  if (status === 'Sudah Dibayar') return 'bg-success'
+  if (status === 'Titip Faktur') return 'bg-info text-dark'
+  if (status === 'Belum Lunas') return 'bg-warning text-dark'
+  return 'bg-danger'
 }
 
 const viewFakturDetail = async (noFaktur) => {
