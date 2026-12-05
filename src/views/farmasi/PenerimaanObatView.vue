@@ -12,22 +12,24 @@
         <p class="text-muted mb-0 mt-1" style="font-size: 0.78rem;">Farmasi / Penerimaan Obat — Alur DlgPemesanan &amp; DlgCariPemesanan</p>
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <div class="btn-group btn-group-sm" role="group">
+        <div class="modern-tab-switcher" role="tablist">
           <button
             type="button"
-            class="btn fw-semibold"
-            :class="activeTab === 'input' ? 'btn-primary' : 'btn-outline-primary'"
+            class="modern-tab-btn"
+            :class="{ active: activeTab === 'input' }"
             @click="activeTab = 'input'"
           >
-            <i class="fas fa-file-invoice me-1"></i> Input Penerimaan
+            <i class="fas fa-file-invoice"></i>
+            <span>Input Penerimaan</span>
           </button>
           <button
             type="button"
-            class="btn fw-semibold"
-            :class="activeTab === 'riwayat' ? 'btn-primary' : 'btn-outline-primary'"
+            class="modern-tab-btn"
+            :class="{ active: activeTab === 'riwayat' }"
             @click="switchToRiwayat"
           >
-            <i class="fas fa-search me-1"></i> Cari &amp; Riwayat Faktur
+            <i class="fas fa-history"></i>
+            <span>Cari &amp; Riwayat Faktur</span>
           </button>
         </div>
 
@@ -35,7 +37,8 @@
           v-if="activeTab === 'input'"
           @click="simpanTransaksi"
           :disabled="loading"
-          class="btn btn-sm btn-success d-flex align-items-center fw-semibold px-3"
+          class="btn btn-sm btn-success d-flex align-items-center fw-semibold px-3 shadow-sm"
+          style="border-radius: 10px; height: 36px;"
         >
           <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
           <i v-else class="fas fa-save me-1"></i>
@@ -1242,6 +1245,38 @@ const hapusFaktur = async (row) => {
 <style scoped>
 .penerimaan-obat-page {
   font-size: 0.85rem;
+}
+.modern-tab-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+.modern-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.modern-tab-btn:hover:not(.active) {
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.55);
+}
+.modern-tab-btn.active {
+  background: #ffffff;
+  color: #0284c7;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 .header-icon-badge {
   width: 30px;
