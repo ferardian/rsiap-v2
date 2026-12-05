@@ -1,13 +1,37 @@
 <template>
   <div class="penerimaan-obat-page">
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
       <div>
         <h2 class="mb-1 fw-bold text-dark">Penerimaan Obat (Faktur Pembelian)</h2>
-        <p class="text-muted mb-0 small">Farmasi / Penerimaan Obat</p>
+        <p class="text-muted mb-0 small">Farmasi / Penerimaan Obat — Alur DlgPemesanan &amp; DlgCariPemesanan</p>
       </div>
-      <div>
-        <button @click="simpanTransaksi" :disabled="loading" class="btn btn-primary d-flex align-items-center">
+      <div class="d-flex align-items-center gap-2">
+        <div class="btn-group" role="group">
+          <button
+            type="button"
+            class="btn btn-sm fw-semibold"
+            :class="activeTab === 'input' ? 'btn-primary' : 'btn-outline-primary'"
+            @click="activeTab = 'input'"
+          >
+            <i class="fas fa-file-invoice me-1"></i> Input Penerimaan
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm fw-semibold"
+            :class="activeTab === 'riwayat' ? 'btn-primary' : 'btn-outline-primary'"
+            @click="switchToRiwayat"
+          >
+            <i class="fas fa-search me-1"></i> Cari &amp; Riwayat Faktur
+          </button>
+        </div>
+
+        <button
+          v-if="activeTab === 'input'"
+          @click="simpanTransaksi"
+          :disabled="loading"
+          class="btn btn-success d-flex align-items-center fw-semibold"
+        >
           <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
           <i v-else class="fas fa-save me-2"></i>
           Simpan Faktur
@@ -15,200 +39,517 @@
       </div>
     </div>
 
-    <!-- Informasi Faktur Form -->
-    <div class="card shadow-sm mb-4 border-0">
-      <div class="card-header border-bottom-0 py-3">
-        <h6 class="text-uppercase fw-bold text-white mb-0">Informasi Faktur & Pengiriman</h6>
-      </div>
-      <div class="card-body">
-        <div class="row g-3">
-          <!-- Col 1 -->
-          <div class="col-md-4">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-secondary mb-1">No. Faktur <span class="text-danger">*</span></label>
-              <input v-model="form.no_faktur" type="text" class="form-control" placeholder="Contoh: INV-2026/001">
-            </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-secondary mb-1">No. Order / SP <span class="text-danger">*</span></label>
-              <input v-model="form.no_order" type="text" class="form-control" placeholder="Contoh: PO-001/03/2026">
-            </div>
-          </div>
-
-          <div class="col-md-4">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-secondary mb-1">Pilih Supplier <span class="text-danger">*</span></label>
-              <v-select 
-                v-model="form.kode_suplier" 
-                :reduce="sup => sup.kode_suplier" 
-                label="nama_suplier" 
-                :options="suppliers" 
-                placeholder="-- Pilih Supplier --"
-                :append-to-body="true">
-              </v-select>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-secondary mb-1">Gudang Tujuan <span class="text-danger">*</span></label>
-              <v-select 
-                v-model="form.kd_bangsal" 
-                :reduce="gudang => gudang.kd_bangsal" 
-                label="nm_bangsal" 
-                :options="bangsal_pkp" 
-                placeholder="-- Pilih Gudang Tujuan --"
-                :append-to-body="true">
-              </v-select>
-              <div class="form-text" style="font-size: 0.75rem;">Stok riil dan riwayat akan dimutasikan ke sini.</div>
-            </div>
-          </div>
-
-          <!-- Col 3 -->
-          <div class="col-md-4">
-            <div class="row g-2 mb-3">
-              <div class="col-6">
-                <label class="form-label small fw-semibold text-secondary mb-1">Tgl Datang <span class="text-danger">*</span></label>
-                <input v-model="form.tgl_pesan" type="date" class="form-control">
-              </div>
-              <div class="col-6">
-                <label class="form-label small fw-semibold text-secondary mb-1">Tgl Faktur <span class="text-danger">*</span></label>
-                <input v-model="form.tgl_faktur" type="date" class="form-control">
-              </div>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-secondary mb-1">Tgl Jatuh Tempo <span class="text-danger">*</span></label>
-              <input v-model="form.tgl_tempo" type="date" class="form-control">
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Details Table -->
-    <div class="card shadow-sm border-0 mb-4">
-      <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 gap-md-0 py-3">
-        <h6 class="text-uppercase fw-bold text-white mb-0">Detail Item Diterima</h6>
-        <div class="d-flex flex-wrap flex-md-nowrap gap-2 w-100 mt-2 mt-md-0 justify-content-md-end">
-          <button @click="openScanModal" class="btn btn-sm btn-warning text-dark fw-bold shadow-sm flex-grow-1 flex-md-grow-0">
-            <i class="fas fa-robot me-1"></i> Scan Smart Faktur
-          </button>
-          <button @click="openBarangModal" class="btn btn-sm btn-light text-primary fw-semibold flex-grow-1 flex-md-grow-0">
-            <i class="fas fa-plus me-1"></i> Tambah Obat / Alkes
+    <!-- ==================== TAB 1: INPUT PENERIMAAN (DlgPemesanan) ==================== -->
+    <div v-show="activeTab === 'input'">
+      <!-- Informasi Faktur Form -->
+      <div class="card shadow-sm mb-4 border-0">
+        <div class="card-header bg-primary border-bottom-0 py-3 d-flex justify-content-between align-items-center">
+          <h6 class="text-uppercase fw-bold text-white mb-0">Informasi Faktur &amp; Pengiriman</h6>
+          <button type="button" class="btn btn-sm btn-light text-primary fw-semibold" @click="openSpModal">
+            <i class="fas fa-file-alt me-1"></i> Ambil dari Surat Pemesanan (SP)
           </button>
         </div>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light text-secondary small">
-            <tr>
-              <th scope="col" style="min-width: 250px;">Nama Barang / Kode</th>
-              <th scope="col" style="width: 100px;">Satuan</th>
-              <th scope="col" class="text-center" style="width: 100px;">Jumlah</th>
-              <th scope="col" class="text-end" style="width: 150px;">Harga Pesan</th>
-              <th scope="col" class="text-center" style="width: 100px;">Diskon (%)</th>
-              <th scope="col" style="width: 150px;">No Batch</th>
-              <th scope="col" style="width: 130px;">Kadaluarsa</th>
-              <th scope="col" class="text-end text-primary" style="width: 150px;">Total</th>
-              <th scope="col" class="text-center" style="width: 50px;"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-if="items.length === 0">
-              <td colspan="9" class="text-center text-muted py-5">
-                <i class="fas fa-box-open fa-3x mb-3 text-light"></i>
-                <p class="mb-0">Belum ada item ditambahkan pada penerimaan faktur ini.</p>
-              </td>
-            </tr>
-            <tr v-for="(item, index) in items" :key="index">
-              <td>
-                <div class="d-flex align-items-center mb-1">
-                  <div class="fw-bold text-dark text-truncate d-inline-block" style="max-width: 230px;" :title="item.nama_brng">{{ item.nama_brng }}</div>
-                  <span v-if="!item.kode_brng || item.is_new_item" class="badge bg-danger ms-2" title="Belum Terdaftar di Master Data"><i class="fas fa-exclamation-triangle me-1"></i> Data Baru</span>
-                </div>
-                <div v-if="item.kode_brng && !item.is_new_item" class="small text-muted">{{ item.kode_brng }}</div>
-                <div v-else class="small mt-1 d-flex gap-2">
-                  <button class="btn btn-sm btn-outline-primary py-0 px-2 flex-grow-1" style="font-size: 0.75rem;" @click="openMappingModal(index)">
-                    <i class="fas fa-search me-1"></i> Pilih Manual
-                  </button>
-                  <button class="btn btn-sm btn-outline-success py-0 px-2 flex-grow-1" style="font-size: 0.75rem;" @click="openTambahMaster(index)">
-                    <i class="fas fa-plus me-1"></i> Tambah Baru
+        <div class="card-body">
+          <div class="row g-3">
+            <!-- Col 1 -->
+            <div class="col-md-4">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">No. Faktur <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <input v-model="form.no_faktur" type="text" class="form-control" placeholder="Contoh: PB20261206001">
+                  <button type="button" class="btn btn-outline-secondary" @click="fetchAutoNomor" title="Generate No. Faktur Otomatis (PB+Tgl+Seq)">
+                    <i class="fas fa-magic"></i> Auto
                   </button>
                 </div>
-              </td>
-              <td>
-                <span class="badge bg-secondary">{{ item.nama_satuan || item.kode_sat }}</span>
-              </td>
-              <td>
-                <input type="number" min="1" v-model.number="item.jumlah" @input="recalculate" class="form-control form-control-sm text-center">
-              </td>
-              <td>
-                <input type="number" min="0" v-model.number="item.h_pesan" @input="recalculate" class="form-control form-control-sm text-end">
-              </td>
-              <td>
-                <input type="number" min="0" max="100" v-model.number="item.dis" @input="recalculate" class="form-control form-control-sm text-center">
-              </td>
-              <td>
-                <input type="text" v-model="item.no_batch" class="form-control form-control-sm" placeholder="Opsional">
-              </td>
-              <td>
-                <input type="date" v-model="item.kadaluarsa" class="form-control form-control-sm text-muted">
-              </td>
-              <td class="text-end fw-bold text-dark">
-                Rp {{ formatRupiah(item.total) }}
-              </td>
-              <td class="text-center">
-                <button @click="removeItem(index)" class="btn btn-sm btn-link text-danger p-0" title="Hapus">
-                  <i class="fas fa-trash-alt"></i>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">No. Order / SP <span class="text-danger">*</span></label>
+                <div class="input-group">
+                  <input v-model="form.no_order" type="text" class="form-control" placeholder="Contoh: SPM20261206001">
+                  <button type="button" class="btn btn-outline-primary" @click="openSpModal" title="Pilih Surat Pemesanan">
+                    <i class="fas fa-search"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="mb-0">
+                <label class="form-label small fw-semibold text-secondary mb-1">Status Pembayaran Awal</label>
+                <select v-model="form.status" class="form-select">
+                  <option value="Belum Dibayar">Belum Dibayar</option>
+                  <option value="Titip Faktur">Titip Faktur</option>
+                  <option value="Belum Lunas">Belum Lunas</option>
+                  <option value="Sudah Dibayar">Sudah Dibayar</option>
+                </select>
+              </div>
+            </div>
 
-    <!-- Summary Box -->
-    <div class="row justify-content-end mb-5">
-      <div class="col-md-5 col-lg-4">
-        <div class="card shadow-sm border-0 border-end border-primary border-4 text-sm" style="font-size: 0.875rem;">
-          <div class="card-body">
-            <div class="d-flex justify-content-between mb-2">
-              <span class="text-muted">Subtotal ({{ items.length }} Item)</span>
-              <span class="fw-semibold">Rp {{ formatRupiah(form.total1) }}</span>
-            </div>
-            <div class="d-flex justify-content-between mb-3 text-danger">
-              <span>Total Potongan</span>
-              <span class="fw-semibold">- Rp {{ formatRupiah(form.potongan) }}</span>
-            </div>
-            
-            <div class="d-flex justify-content-between pt-3 border-top mb-2 fw-semibold">
-              <span class="text-muted">Dasar Pengenaan Pajak (DPP)</span>
-              <span>Rp {{ formatRupiah(form.total2) }}</span>
-            </div>
-            
-            <div class="d-flex justify-content-between align-items-center mb-2 text-muted">
-              <div class="d-flex align-items-center">
-                <span>PPN (%)</span>
-                <input type="number" min="0" max="100" v-model.number="ppnPercent" @input="recalculate" class="form-control form-control-sm mx-2 text-center" style="width: 60px;">
+            <!-- Col 2 -->
+            <div class="col-md-4">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">Pilih Supplier <span class="text-danger">*</span></label>
+                <v-select
+                  v-model="form.kode_suplier"
+                  :reduce="sup => sup.kode_suplier"
+                  label="nama_suplier"
+                  :options="suppliers"
+                  placeholder="-- Pilih Supplier --"
+                  :append-to-body="true"
+                />
               </div>
-              <span class="fw-semibold">+ Rp {{ formatRupiah(form.ppn) }}</span>
-            </div>
-            
-            <div class="d-flex justify-content-between align-items-center mb-3 text-muted">
-              <span>Biaya Meterai</span>
-              <div class="d-flex align-items-center justify-content-end">
-                 <span class="me-2">+ Rp</span>
-                 <input type="number" min="0" v-model.number="form.meterai" @input="recalculate" class="form-control form-control-sm text-end" style="width: 90px;">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">Gudang / Lokasi Tujuan <span class="text-danger">*</span></label>
+                <v-select
+                  v-model="form.kd_bangsal"
+                  :reduce="gudang => gudang.kd_bangsal"
+                  label="nm_bangsal"
+                  :options="bangsal_pkp"
+                  placeholder="-- Pilih Gudang Tujuan --"
+                  :append-to-body="true"
+                />
+                <div class="form-text" style="font-size: 0.75rem;">Stok riil (jumlah2) dan riwayat dimutasikan ke lokasi ini.</div>
+              </div>
+              <div class="mb-0">
+                <label class="form-label small fw-semibold text-secondary mb-1">Petugas Penerima <span class="text-danger">*</span></label>
+                <v-select
+                  v-model="form.nip"
+                  :reduce="ptg => ptg.nip"
+                  label="nama"
+                  :options="petugasList"
+                  placeholder="-- Pilih Petugas --"
+                  :append-to-body="true"
+                />
               </div>
             </div>
-            
-            <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-2" style="border-style: dashed !important; border-width: 2px !important; border-color: #dee2e6 !important;">
-              <span class="fw-bold text-dark" style="font-size: 1rem;">TOTAL TAGIHAN</span>
-              <span class="fw-bold text-primary" style="font-size: 1.25rem;">Rp {{ formatRupiah(form.tagihan) }}</span>
+
+            <!-- Col 3 -->
+            <div class="col-md-4">
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold text-secondary mb-1">Tgl Datang / Pesan <span class="text-danger">*</span></label>
+                  <input v-model="form.tgl_pesan" type="date" class="form-control">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold text-secondary mb-1">Tgl Faktur <span class="text-danger">*</span></label>
+                  <input v-model="form.tgl_faktur" type="date" class="form-control">
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">Tgl Jatuh Tempo <span class="text-danger">*</span></label>
+                <input v-model="form.tgl_tempo" type="date" class="form-control">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Details Table -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-primary d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 gap-md-0 py-3">
+          <h6 class="text-uppercase fw-bold text-white mb-0">Detail Item Diterima</h6>
+          <div class="d-flex flex-wrap flex-md-nowrap gap-2 justify-content-md-end">
+            <button @click="openScanModal" class="btn btn-sm btn-warning text-dark fw-bold shadow-sm">
+              <i class="fas fa-robot me-1"></i> Scan Smart Faktur
+            </button>
+            <button @click="openBarangModal" class="btn btn-sm btn-light text-primary fw-semibold">
+              <i class="fas fa-plus me-1"></i> Tambah Obat / Alkes
+            </button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light text-secondary small">
+              <tr>
+                <th scope="col" style="min-width: 220px;">Nama Barang / Kode</th>
+                <th scope="col" class="text-center" style="width: 70px;" title="Update Harga & Kadaluarsa ke Master Databarang">Ganti Hrg</th>
+                <th scope="col" style="width: 130px;">Satuan</th>
+                <th scope="col" class="text-center" style="width: 110px;">Jumlah</th>
+                <th scope="col" class="text-end" style="width: 140px;">Harga Pesan</th>
+                <th scope="col" class="text-center" style="width: 90px;">Diskon (%)</th>
+                <th scope="col" style="width: 140px;">No Batch</th>
+                <th scope="col" style="width: 130px;">Kadaluarsa</th>
+                <th scope="col" class="text-end text-primary" style="width: 140px;">Total</th>
+                <th scope="col" class="text-center" style="width: 45px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="items.length === 0">
+                <td colspan="10" class="text-center text-muted py-5">
+                  <i class="fas fa-box-open fa-3x mb-3 text-light"></i>
+                  <p class="mb-0">Belum ada item ditambahkan. Klik <strong>Ambil dari SP</strong>, <strong>Scan Smart Faktur</strong>, atau <strong>Tambah Obat</strong>.</p>
+                </td>
+              </tr>
+              <tr v-for="(item, index) in items" :key="index">
+                <td>
+                  <div class="d-flex align-items-center mb-1">
+                    <div class="fw-bold text-dark text-truncate d-inline-block" style="max-width: 210px;" :title="item.nama_brng">{{ item.nama_brng }}</div>
+                    <span v-if="!item.kode_brng || item.is_new_item" class="badge bg-danger ms-2"><i class="fas fa-exclamation-triangle me-1"></i> Data Baru</span>
+                  </div>
+                  <div v-if="item.kode_brng && !item.is_new_item" class="small text-muted">
+                    {{ item.kode_brng }}
+                    <span v-if="item.jumlah2 && item.jumlah2 !== item.jumlah" class="badge bg-info text-dark ms-1">
+                      Stok masuk: {{ item.jumlah2 }} {{ item.kode_sat_kecil || item.kode_sat }}
+                    </span>
+                  </div>
+                  <div v-else class="small mt-1 d-flex gap-2">
+                    <button class="btn btn-sm btn-outline-primary py-0 px-2 flex-grow-1" style="font-size: 0.75rem;" @click="openMappingModal(index)">
+                      <i class="fas fa-search me-1"></i> Pilih Manual
+                    </button>
+                    <button class="btn btn-sm btn-outline-success py-0 px-2 flex-grow-1" style="font-size: 0.75rem;" @click="openTambahMaster(index)">
+                      <i class="fas fa-plus me-1"></i> Tambah Baru
+                    </button>
+                  </div>
+                </td>
+                <td class="text-center">
+                  <input type="checkbox" v-model="item.update_harga" class="form-check-input" title="Update h_beli, expire, &amp; harga jual ke master databarang">
+                </td>
+                <td>
+                  <select
+                    v-if="item.kode_satbesar && item.kode_satbesar !== item.kode_sat_kecil"
+                    v-model="item.kode_sat"
+                    @change="recalculate"
+                    class="form-select form-select-sm"
+                  >
+                    <option :value="item.kode_sat_kecil">{{ item.kode_sat_kecil }} (x1)</option>
+                    <option :value="item.kode_satbesar">{{ item.kode_satbesar }} (x{{ item.isi || 1 }})</option>
+                  </select>
+                  <span v-else class="badge bg-secondary">{{ item.nama_satuan || item.kode_sat }}</span>
+                </td>
+                <td>
+                  <input type="number" min="1" v-model.number="item.jumlah" @input="recalculate" class="form-control form-control-sm text-center">
+                </td>
+                <td>
+                  <input type="number" min="0" v-model.number="item.h_pesan" @input="recalculate" class="form-control form-control-sm text-end">
+                </td>
+                <td>
+                  <input type="number" min="0" max="100" v-model.number="item.dis" @input="recalculate" class="form-control form-control-sm text-center">
+                </td>
+                <td>
+                  <input type="text" v-model="item.no_batch" class="form-control form-control-sm" placeholder="No. Batch">
+                </td>
+                <td>
+                  <input type="date" v-model="item.kadaluarsa" class="form-control form-control-sm text-muted">
+                </td>
+                <td class="text-end fw-bold text-dark">
+                  Rp {{ formatRupiah(item.total) }}
+                </td>
+                <td class="text-center">
+                  <button @click="removeItem(index)" class="btn btn-sm btn-link text-danger p-0" title="Hapus">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Summary Box -->
+      <div class="row justify-content-end mb-5">
+        <div class="col-md-5 col-lg-4">
+          <div class="card shadow-sm border-0 border-end border-primary border-4 text-sm" style="font-size: 0.875rem;">
+            <div class="card-body">
+              <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">Subtotal ({{ items.length }} Item)</span>
+                <span class="fw-semibold">Rp {{ formatRupiah(form.total1) }}</span>
+              </div>
+              <div class="d-flex justify-content-between mb-3 text-danger">
+                <span>Total Potongan</span>
+                <span class="fw-semibold">- Rp {{ formatRupiah(form.potongan) }}</span>
+              </div>
+              <div class="d-flex justify-content-between pt-3 border-top mb-2 fw-semibold">
+                <span class="text-muted">Dasar Pengenaan Pajak (DPP)</span>
+                <span>Rp {{ formatRupiah(form.total2) }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-2 text-muted">
+                <div class="d-flex align-items-center">
+                  <span>PPN (%)</span>
+                  <input type="number" min="0" max="100" v-model.number="ppnPercent" @input="recalculate" class="form-control form-control-sm mx-2 text-center" style="width: 60px;">
+                </div>
+                <span class="fw-semibold">+ Rp {{ formatRupiah(form.ppn) }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-3 text-muted">
+                <span>Biaya Meterai</span>
+                <div class="d-flex align-items-center justify-content-end">
+                  <span class="me-2">+ Rp</span>
+                  <input type="number" min="0" v-model.number="form.meterai" @input="recalculate" class="form-control form-control-sm text-end" style="width: 90px;">
+                </div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-2" style="border-style: dashed !important; border-width: 2px !important; border-color: #dee2e6 !important;">
+                <span class="fw-bold text-dark" style="font-size: 1rem;">TOTAL TAGIHAN</span>
+                <span class="fw-bold text-primary" style="font-size: 1.25rem;">Rp {{ formatRupiah(form.tagihan) }}</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Modals -->
+    <!-- ==================== TAB 2: CARI & RIWAYAT PENERIMAAN (DlgCariPemesanan) ==================== -->
+    <div v-show="activeTab === 'riwayat'">
+      <!-- Summary Cards -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <div class="card border-0 shadow-sm">
+            <div class="card-body py-3">
+              <div class="text-muted small">Total Faktur (Filter)</div>
+              <div class="fs-4 fw-bold text-dark">{{ historySummary.total_faktur }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card border-0 shadow-sm">
+            <div class="card-body py-3">
+              <div class="text-muted small">Total Tagihan</div>
+              <div class="fs-4 fw-bold text-primary">Rp {{ formatRupiah(historySummary.total_tagihan) }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="card border-0 shadow-sm">
+            <div class="card-body py-3">
+              <div class="text-muted small">Belum Dibayar / Hutang</div>
+              <div class="fs-4 fw-bold text-danger">Rp {{ formatRupiah(historySummary.belum_dibayar) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter -->
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-2">
+              <label class="form-label small text-muted mb-1">Tgl Faktur Awal</label>
+              <input type="date" v-model="historyFilters.tgl_awal" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small text-muted mb-1">Tgl Faktur Akhir</label>
+              <input type="date" v-model="historyFilters.tgl_akhir" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small text-muted mb-1">Gudang</label>
+              <select v-model="historyFilters.kd_bangsal" class="form-select form-select-sm">
+                <option value="">Semua Gudang</option>
+                <option v-for="b in bangsal_pkp" :key="b.kd_bangsal" :value="b.kd_bangsal">{{ b.nm_bangsal }}</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small text-muted mb-1">Status</label>
+              <select v-model="historyFilters.status" class="form-select form-select-sm">
+                <option value="">Semua Status</option>
+                <option value="Belum Dibayar">Belum Dibayar</option>
+                <option value="Titip Faktur">Titip Faktur</option>
+                <option value="Belum Lunas">Belum Lunas</option>
+                <option value="Sudah Dibayar">Sudah Dibayar</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small text-muted mb-1">Cari No. Faktur / SP / Supplier / Obat</label>
+              <input type="text" v-model="historyFilters.q" @keyup.enter="fetchHistory(1)" class="form-control form-control-sm" placeholder="Ketik kata kunci...">
+            </div>
+            <div class="col-md-1 d-grid">
+              <button type="button" class="btn btn-sm btn-primary" @click="fetchHistory(1)" :disabled="loadingHistory">
+                <i class="fas fa-search"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History Table -->
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>No. Faktur &amp; Order</th>
+                <th>Tgl Faktur / Tempo</th>
+                <th>Supplier</th>
+                <th>Lokasi &amp; Petugas</th>
+                <th class="text-end">Tagihan</th>
+                <th>Status</th>
+                <th class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="loadingHistory">
+                <td colspan="7" class="text-center py-4 text-muted">
+                  <span class="spinner-border spinner-border-sm me-2"></span> Memuat riwayat faktur...
+                </td>
+              </tr>
+              <tr v-else-if="historyList.length === 0">
+                <td colspan="7" class="text-center py-4 text-muted">Tidak ada data penerimaan pada filter ini.</td>
+              </tr>
+              <tr v-else v-for="row in historyList" :key="row.no_faktur">
+                <td>
+                  <div class="fw-bold text-primary">{{ row.no_faktur }}</div>
+                  <div class="text-muted">Order: {{ row.no_order }}</div>
+                </td>
+                <td>
+                  <div>Faktur: {{ row.tgl_faktur }}</div>
+                  <div class="text-muted">Tempo: {{ row.tgl_tempo }}</div>
+                </td>
+                <td class="fw-semibold">{{ row.suplier?.nama_suplier || row.kode_suplier }}</td>
+                <td>
+                  <div>{{ row.bangsal?.nm_bangsal || row.kd_bangsal }}</div>
+                  <div class="text-muted">{{ row.petugas?.nama || row.nip }}</div>
+                </td>
+                <td class="text-end fw-bold">Rp {{ formatRupiah(row.tagihan) }}</td>
+                <td>
+                  <select
+                    :value="row.status"
+                    @change="changeFakturStatus(row, $event.target.value)"
+                    class="form-select form-select-sm"
+                    style="min-width: 135px;"
+                  >
+                    <option value="Belum Dibayar">Belum Dibayar</option>
+                    <option value="Titip Faktur">Titip Faktur</option>
+                    <option value="Belum Lunas">Belum Lunas</option>
+                    <option value="Sudah Dibayar">Sudah Dibayar</option>
+                  </select>
+                </td>
+                <td class="text-center text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-info me-1" @click="viewFakturDetail(row.no_faktur)" title="Lihat Detail Item">
+                    <i class="fas fa-eye"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    :disabled="row.status === 'Sudah Dibayar'"
+                    @click="hapusFaktur(row)"
+                    title="Hapus Faktur &amp; Kembalikan Stok"
+                  >
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="historyPagination.last_page > 1" class="card-footer bg-white d-flex justify-content-between align-items-center small">
+          <span>Hal {{ historyPagination.current_page }} dari {{ historyPagination.last_page }} (Total {{ historyPagination.total }})</span>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" :disabled="historyPagination.current_page <= 1" @click="fetchHistory(historyPagination.current_page - 1)">Prev</button>
+            <button class="btn btn-outline-secondary" :disabled="historyPagination.current_page >= historyPagination.last_page" @click="fetchHistory(historyPagination.current_page + 1)">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+    <!-- Modal Pilih Surat Pemesanan (SP) -->
+    <div v-if="showSpModal" class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header bg-primary text-white">
+            <h5 class="modal-title"><i class="fas fa-file-alt me-2"></i>Pilih Surat Pemesanan Medis (SP)</h5>
+            <button type="button" class="btn-close btn-close-white" @click="showSpModal = false"></button>
+          </div>
+          <div class="modal-body">
+            <div class="input-group mb-3">
+              <input type="text" v-model="spSearch" @keyup.enter="fetchSpList" class="form-control" placeholder="Cari No. Pemesanan atau Nama Supplier...">
+              <button class="btn btn-primary" type="button" @click="fetchSpList" :disabled="loadingSp">
+                <i class="fas fa-search me-1"></i> Cari
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle small">
+                <thead class="table-light">
+                  <tr>
+                    <th>No. Pemesanan</th>
+                    <th>Tanggal</th>
+                    <th>Supplier</th>
+                    <th>Status</th>
+                    <th class="text-center">Item</th>
+                    <th class="text-end">Tagihan SP</th>
+                    <th class="text-end">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="loadingSp">
+                    <td colspan="7" class="text-center py-4"><span class="spinner-border spinner-border-sm me-2"></span> Memuat Surat Pemesanan...</td>
+                  </tr>
+                  <tr v-else-if="spList.length === 0">
+                    <td colspan="7" class="text-center py-4 text-muted">Tidak ada Surat Pemesanan ditemukan.</td>
+                  </tr>
+                  <tr v-else v-for="sp in spList" :key="sp.no_pemesanan">
+                    <td class="fw-bold text-primary">{{ sp.no_pemesanan }}</td>
+                    <td>{{ sp.tanggal }}</td>
+                    <td>{{ sp.nama_suplier || sp.kode_suplier }}</td>
+                    <td><span class="badge bg-info text-dark">{{ sp.status }}</span></td>
+                    <td class="text-center">{{ sp.details?.length || 0 }}</td>
+                    <td class="text-end fw-semibold">Rp {{ formatRupiah(sp.tagihan) }}</td>
+                    <td class="text-end">
+                      <button type="button" class="btn btn-sm btn-success" @click="applySp(sp)">
+                        <i class="fas fa-check me-1"></i> Tarik ke Penerimaan
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Detail Faktur Riwayat -->
+    <div v-if="showDetailModal && selectedFaktur" class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header bg-dark text-white">
+            <h5 class="modal-title">Detail Faktur: {{ selectedFaktur.no_faktur }}</h5>
+            <button type="button" class="btn-close btn-close-white" @click="showDetailModal = false"></button>
+          </div>
+          <div class="modal-body small">
+            <div class="row g-2 mb-3 bg-light p-3 rounded">
+              <div class="col-md-4"><strong>No. Order:</strong> {{ selectedFaktur.no_order }}</div>
+              <div class="col-md-4"><strong>Supplier:</strong> {{ selectedFaktur.suplier?.nama_suplier }}</div>
+              <div class="col-md-4"><strong>Gudang:</strong> {{ selectedFaktur.bangsal?.nm_bangsal }}</div>
+              <div class="col-md-4"><strong>Tgl Pesan/Faktur/Tempo:</strong> {{ selectedFaktur.tgl_pesan }} / {{ selectedFaktur.tgl_faktur }} / {{ selectedFaktur.tgl_tempo }}</div>
+              <div class="col-md-4"><strong>Petugas:</strong> {{ selectedFaktur.petugas?.nama || selectedFaktur.nip }}</div>
+              <div class="col-md-4"><strong>Status:</strong> <span class="badge bg-primary">{{ selectedFaktur.status }}</span></div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-bordered table-sm align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Kode</th>
+                    <th>Nama Barang</th>
+                    <th>Satuan</th>
+                    <th class="text-center">Jml</th>
+                    <th class="text-center">Jml Kecil</th>
+                    <th class="text-end">Harga</th>
+                    <th class="text-center">Diskon</th>
+                    <th>Batch / ED</th>
+                    <th class="text-end">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(d, i) in selectedFaktur.detail_pesan || []" :key="i">
+                    <td>{{ d.kode_brng }}</td>
+                    <td class="fw-semibold">{{ d.barang?.nama_brng || d.kode_brng }}</td>
+                    <td>{{ d.kode_sat }}</td>
+                    <td class="text-center">{{ d.jumlah }}</td>
+                    <td class="text-center">{{ d.jumlah2 }}</td>
+                    <td class="text-end">Rp {{ formatRupiah(d.h_pesan) }}</td>
+                    <td class="text-center">{{ d.dis }}%</td>
+                    <td>{{ d.no_batch || '-' }} / {{ d.kadaluarsa }}</td>
+                    <td class="text-end fw-bold">Rp {{ formatRupiah(d.total) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="text-end mt-2">
+              <span class="me-3">DPP: <strong>Rp {{ formatRupiah(selectedFaktur.total2) }}</strong></span>
+              <span class="me-3">PPN: <strong>Rp {{ formatRupiah(selectedFaktur.ppn) }}</strong></span>
+              <span class="me-3">Meterai: <strong>Rp {{ formatRupiah(selectedFaktur.meterai) }}</strong></span>
+              <span class="fs-6 text-primary">Total Tagihan: <strong>Rp {{ formatRupiah(selectedFaktur.tagihan) }}</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal Smart Faktur -->
     <div v-if="showScanModal" class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
       <div class="modal-dialog modal-dialog-centered">
@@ -221,34 +562,30 @@
             <div class="text-center mb-3">
               <p class="text-muted small">Unggah foto faktur fisik Anda, AI akan otomatis membaca nama obat, jumlah, dan harga untuk memasukkannya ke transaksi.</p>
             </div>
-            
             <div class="upload-container text-center p-4 border rounded" :class="{'border-primary bg-light': scanPreview, 'border-dashed border-secondary': !scanPreview}" style="border-width: 2px !important; position: relative;">
-               <input type="file" ref="fakturFileInput" class="d-none" accept="image/*,.pdf" @change="handleFakturFileSelect" :disabled="isScanning">
-               
-               <div v-if="!scanPreview" class="py-3 cursor-pointer" @click="triggerFileInput">
-                  <i class="fas fa-camera fa-3x text-secondary mb-3"></i>
-                  <h6 class="fw-semibold">Ambil Foto / Pilih File</h6>
-                  <p class="small text-muted mb-0">Sistem mendukung JPG, PNG, dan PDF.</p>
-               </div>
-               
-               <div v-else>
-                  <img v-if="!isPdf" :src="scanPreview" class="img-fluid rounded shadow-sm mb-3" style="max-height: 200px; object-fit: contain;">
-                  <div v-else class="py-4 bg-white rounded mb-3 border">
-                     <i class="fas fa-file-pdf fa-4x text-danger mb-2"></i>
-                     <div class="small fw-bold text-dark text-truncate px-3">{{ scanFile?.name }}</div>
-                  </div>
-                  <div>
-                    <button class="btn btn-sm btn-outline-danger me-2" @click="removeScanFile" :disabled="isScanning">
-                      <i class="fas fa-times me-1"></i> Ganti Foto
-                    </button>
-                  </div>
-               </div>
+              <input type="file" ref="fakturFileInput" class="d-none" accept="image/*,.pdf" @change="handleFakturFileSelect" :disabled="isScanning">
+              <div v-if="!scanPreview" class="py-3 cursor-pointer" @click="triggerFileInput">
+                <i class="fas fa-camera fa-3x text-secondary mb-3"></i>
+                <h6 class="fw-semibold">Ambil Foto / Pilih File</h6>
+                <p class="small text-muted mb-0">Sistem mendukung JPG, PNG, dan PDF.</p>
+              </div>
+              <div v-else>
+                <img v-if="!isPdf" :src="scanPreview" class="img-fluid rounded shadow-sm mb-3" style="max-height: 200px; object-fit: contain;">
+                <div v-else class="py-4 bg-white rounded mb-3 border">
+                  <i class="fas fa-file-pdf fa-4x text-danger mb-2"></i>
+                  <div class="small fw-bold text-dark text-truncate px-3">{{ scanFile?.name }}</div>
+                </div>
+                <div>
+                  <button class="btn btn-sm btn-outline-danger me-2" @click="removeScanFile" :disabled="isScanning">
+                    <i class="fas fa-times me-1"></i> Ganti Foto
+                  </button>
+                </div>
+              </div>
             </div>
-            
             <div v-if="isScanning" class="text-center mt-4">
-               <div class="spinner-border text-warning mb-2" role="status"></div>
-                <p class="fw-bold text-dark mb-0 animate-pulse">AI sedang bekerja...</p>
-                <span class="small text-muted">Mohon menunggu, sedang menganalisa data faktur.</span>
+              <div class="spinner-border text-warning mb-2" role="status"></div>
+              <p class="fw-bold text-dark mb-0 animate-pulse">AI sedang bekerja...</p>
+              <span class="small text-muted">Mohon menunggu, sedang menganalisa data faktur.</span>
             </div>
           </div>
           <div class="modal-footer bg-light border-top-0">
@@ -260,11 +597,13 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal Cari Barang -->
     <div v-if="showModal" class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title">Cari Data Barang (Obat & Alkes)</h5>
+            <h5 class="modal-title">Cari Data Barang (Obat &amp; Alkes)</h5>
             <button type="button" class="btn-close" @click="closeBarangModal"></button>
           </div>
           <div class="modal-body">
@@ -276,7 +615,6 @@
                 Cari
               </button>
             </div>
-            
             <div class="table-responsive">
               <table class="table table-hover table-sm border align-middle">
                 <thead class="table-light">
@@ -291,15 +629,11 @@
                 <tbody>
                   <tr v-if="loadingSearch">
                     <td colspan="5" class="text-center py-4">
-                      <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                      </div>
+                      <div class="spinner-border text-primary" role="status"></div>
                     </td>
                   </tr>
                   <tr v-else-if="searchResults.length === 0">
-                    <td colspan="5" class="text-center py-4 text-muted">
-                      Tidak ada hasil pencarian.
-                    </td>
+                    <td colspan="5" class="text-center py-4 text-muted">Tidak ada hasil pencarian.</td>
                   </tr>
                   <tr v-for="brg in searchResults" :key="brg.kode_brng">
                     <td>{{ brg.kode_brng }}</td>
@@ -319,7 +653,6 @@
         </div>
       </div>
     </div>
-
   </div>
 </template>
 
@@ -330,30 +663,28 @@ import Swal from 'sweetalert2'
 import vSelect from 'vue-select'
 import 'vue-select/dist/vue-select.css'
 
-const dateToISO = (dateStr) => {
-  return new Date(dateStr).toISOString().split('T')[0]
-}
+const dateToISO = (dateStr) => new Date(dateStr).toISOString().split('T')[0]
+const activeTab = ref('input')
 const loading = ref(false)
 
 // Master Data references
 const suppliers = ref([])
 const bangsal_pkp = ref([])
+const petugasList = ref([])
 
-const ppnPercent = ref(11) // standard tax
+const ppnPercent = ref(11)
 const items = ref([])
 
 const form = reactive({
   no_faktur: '',
   no_order: '',
   kode_suplier: '',
-  nip: 'NIP_CURRENT', // We will replace in backend mostly, but need mock front
+  nip: '',
   kd_bangsal: '',
   tgl_pesan: dateToISO(new Date()),
   tgl_faktur: dateToISO(new Date()),
   tgl_tempo: dateToISO(new Date()),
   status: 'Belum Dibayar',
-  
-  // Kalkulasi
   total1: 0,
   potongan: 0,
   total2: 0,
@@ -363,29 +694,116 @@ const form = reactive({
 })
 
 const fetchMasterData = async () => {
-    try {
-        const { data } = await api.get('/farmasi/penerimaan-obat/attributes')
-        if (data.success) {
-            suppliers.value = data.data.suplier
-            bangsal_pkp.value = data.data.bangsal
-        }
-    } catch (err) {
-        console.error("Gagal load master data", err)
+  try {
+    const { data } = await api.get('/farmasi/penerimaan-obat/attributes')
+    if (data.success) {
+      suppliers.value = data.data.suplier || []
+      bangsal_pkp.value = data.data.bangsal || []
+      petugasList.value = data.data.petugas || []
+      if (!form.nip && petugasList.value.length > 0) {
+        form.nip = petugasList.value[0].nip
+      }
     }
+  } catch (err) {
+    console.error('Gagal load master data', err)
+  }
 }
 
-onMounted(() => {
-    fetchMasterData()
+const fetchAutoNomor = async () => {
+  try {
+    const { data } = await api.get('/farmasi/penerimaan-obat/auto-nomor', {
+      params: { tgl_pesan: form.tgl_pesan }
+    })
+    if (data.success && data.no_faktur) {
+      form.no_faktur = data.no_faktur
+    }
+  } catch (err) {
+    console.error('Gagal generate auto nomor', err)
+  }
+}
+
+onMounted(async () => {
+  await fetchMasterData()
+  if (!form.no_faktur) {
+    await fetchAutoNomor()
+  }
 })
 
-const formatRupiah = (val) => {
-    return Number(val || 0).toLocaleString('id-ID')
+const formatRupiah = (val) => Number(val || 0).toLocaleString('id-ID')
+
+// ==================== SURAT PEMESANAN (SP) ====================
+const showSpModal = ref(false)
+const spSearch = ref('')
+const spList = ref([])
+const loadingSp = ref(false)
+
+const openSpModal = () => {
+  showSpModal.value = true
+  fetchSpList()
 }
 
-// Modal and Search State
+const fetchSpList = async () => {
+  loadingSp.value = true
+  try {
+    const { data } = await api.get('/farmasi/penerimaan-obat/surat-pemesanan', {
+      params: { q: spSearch.value }
+    })
+    if (data.success) {
+      spList.value = data.data || []
+    }
+  } catch (err) {
+    console.error('Gagal load SP', err)
+  } finally {
+    loadingSp.value = false
+  }
+}
+
+const applySp = (sp) => {
+  form.no_order = sp.no_pemesanan
+  form.kode_suplier = sp.kode_suplier || ''
+  form.meterai = Number(sp.meterai || 0)
+  if (Number(sp.total2) > 0 && Number(sp.ppn) >= 0) {
+    ppnPercent.value = Math.round((Number(sp.ppn) / Number(sp.total2)) * 100)
+  }
+
+  items.value = (sp.details || []).map(d => ({
+    kode_brng: d.kode_brng,
+    nama_brng: d.nama_brng,
+    kode_sat: d.kode_sat,
+    kode_sat_kecil: d.kode_sat_kecil || d.kode_sat,
+    kode_satbesar: d.kode_satbesar || d.kode_sat,
+    isi: Number(d.isi || 1),
+    nama_satuan: d.nama_satuan || d.kode_sat,
+    jumlah: Number(d.jumlah || 1),
+    jumlah2: Number(d.jumlah2 || d.jumlah || 1),
+    h_pesan: Number(d.h_pesan || 0),
+    dis: Number(d.dis || 0),
+    besardis: Number(d.besardis || 0),
+    subtotal: Number(d.subtotal || 0),
+    total: Number(d.total || 0),
+    no_batch: '',
+    kadaluarsa: d.expire && d.expire !== '0000-00-00'
+      ? d.expire
+      : dateToISO(new Date(new Date().setFullYear(new Date().getFullYear() + 2))),
+    update_harga: false,
+    is_new_item: false,
+  }))
+
+  recalculate()
+  showSpModal.value = false
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 1800,
+    icon: 'success',
+    title: `Data SP ${sp.no_pemesanan} dimuat`
+  })
+}
+
+// ==================== BARANG & MAPPING ====================
 const showModal = ref(false)
 const mappingItemIndex = ref(null)
-
 const searchQuery = ref('')
 const searchResults = ref([])
 const loadingSearch = ref(false)
@@ -398,313 +816,327 @@ const openBarangModal = () => {
 const openMappingModal = (index) => {
   mappingItemIndex.value = index
   const itemToMap = items.value[index]
-  
-  // Auto-fill pencarian dengan nama dari AI 
   searchQuery.value = itemToMap.nama_brng || ''
   showModal.value = true
-  if (searchQuery.value) {
-      searchBarang()
-  }
+  if (searchQuery.value) searchBarang()
 }
 
 const openTambahMaster = (index) => {
-   // Placeholder sementara, bapak bisa hubungkan ini ke form data barang master bapak
-   Swal.fire('Info', 'Fitur Form Tambah Baru belum dihubungkan. Saat ini Anda bisa meregistrasi Master Data secara terpisah atau fitur pop-up ini akan dibangun.', 'info')
+  Swal.fire('Info', 'Silahkan tambahkan obat baru lewat menu Master Barang Farmasi terlebih dahulu, lalu pilih manual.', 'info')
 }
 
 const closeBarangModal = () => {
   showModal.value = false
   searchQuery.value = ''
   searchResults.value = []
-  mappingItemIndex.value = null
 }
 
-// Smart Faktur State
+// ==================== SMART FAKTUR SCANNER ====================
 const showScanModal = ref(false)
 const scanFile = ref(null)
 const scanPreview = ref(null)
-const fakturFileInput = ref(null)
+const isPdf = ref(false)
 const isScanning = ref(false)
+const fakturFileInput = ref(null)
 
-const openScanModal = () => {
-  showScanModal.value = true
-}
+const openScanModal = () => { showScanModal.value = true }
 const closeScanModal = () => {
   if (isScanning.value) return
   showScanModal.value = false
   removeScanFile()
 }
 const triggerFileInput = () => {
-  if (fakturFileInput.value) {
-    fakturFileInput.value.click()
-  }
+  if (fakturFileInput.value) fakturFileInput.value.click()
 }
-const isPdf = ref(false)
 const handleFakturFileSelect = (e) => {
   const file = e.target.files[0]
-  if (file) {
-    scanFile.value = file
-    isPdf.value = file.type === 'application/pdf'
-    if (isPdf.value) {
-        scanPreview.value = 'PDF_MODAL' // Placeholder to trigger preview UI
-    } else {
-        scanPreview.value = URL.createObjectURL(file)
-    }
+  if (!file) return
+  if (file.size > 5 * 1024 * 1024) {
+    Swal.fire('Error', 'Ukuran file maksimal 5MB!', 'error')
+    return
+  }
+  scanFile.value = file
+  isPdf.value = file.type === 'application/pdf'
+  if (!isPdf.value) {
+    const reader = new FileReader()
+    reader.onload = (evt) => { scanPreview.value = evt.target.result }
+    reader.readAsDataURL(file)
+  } else {
+    scanPreview.value = 'pdf-placeholder'
   }
 }
 const removeScanFile = () => {
   scanFile.value = null
-  if (scanPreview.value) {
-    URL.revokeObjectURL(scanPreview.value)
-    scanPreview.value = null
-  }
-  if (fakturFileInput.value) {
-    fakturFileInput.value.value = ''
-  }
+  scanPreview.value = null
+  isPdf.value = false
+  if (fakturFileInput.value) fakturFileInput.value.value = ''
 }
-
 const processScan = async () => {
-  if (!scanFile.value) return;
-  
-  isScanning.value = true;
-  
-  const formData = new FormData();
-  formData.append('image', scanFile.value);
-  
+  if (!scanFile.value) return
+  isScanning.value = true
+  const formData = new FormData()
+  formData.append('image', scanFile.value)
   try {
     const { data } = await api.post('/farmasi/penerimaan-obat/scan-faktur', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    if (data && data.success) {
+      let addedCount = 0
+      if (data.data.items && Array.isArray(data.data.items)) {
+        for (const scanItem of data.data.items) {
+          items.value.push({
+            kode_brng: scanItem.kode_brng || '',
+            nama_brng: scanItem.nama_brng || 'Item Tidak Diketahui',
+            kode_sat: scanItem.kode_sat || 'Pcs',
+            kode_sat_kecil: scanItem.kode_sat || 'Pcs',
+            kode_satbesar: scanItem.kode_sat || 'Pcs',
+            isi: 1,
+            nama_satuan: scanItem.nama_satuan || scanItem.kode_sat || 'Pcs',
+            jumlah: scanItem.jumlah || 1,
+            jumlah2: scanItem.jumlah || 1,
+            h_pesan: scanItem.h_pesan || 0,
+            dis: 0,
+            besardis: 0,
+            subtotal: 0,
+            total: 0,
+            no_batch: scanItem.no_batch || '',
+            kadaluarsa: scanItem.kadaluarsa || dateToISO(new Date(new Date().setFullYear(new Date().getFullYear() + 2))),
+            update_harga: false,
+            is_new_item: scanItem.is_new_item
+          })
+          addedCount++
+        }
       }
-    });
-        
-    // Asumsi balikan: data.data.items = array objek {kode_brng, nama_brng, jumlah, h_pesan}
-    if (data.success) {
-       if (!data.data || !data.data.items) {
-           Swal.fire('Data Kosong', 'AI tidak berhasil mengekstrak data obat dari faktur.', 'warning');
-           return;
-       }
-       
-       let addedCount = 0;
-       
-       // Handle mapping data
-       for (const scanItem of data.data.items) {
-           // Fitur popup 'Tambah Obat Baru' sementara DIMATIKAN agar tidak nge-block
-           // Biarkan semua item dari AI mengalir bebas masuk ke tabel walau kodenya kosong
-       
-           // Check existing in list (baikan jika sama-sama kosong biar gak dianggap duplikat)
-           const exists = scanItem.kode_brng ? items.value.find(item => item.kode_brng === scanItem.kode_brng) : false;
-           
-           if (!exists) {
-               items.value.push({
-                  kode_brng: scanItem.kode_brng || '',
-                  nama_brng: scanItem.nama_brng || 'Barang Tidak Dikenal',
-                  kode_sat: scanItem.kode_sat || '-',
-                  nama_satuan: scanItem.nama_satuan || '-',
-                  jumlah: scanItem.jumlah || 1,
-                  h_pesan: scanItem.h_pesan || 0,
-                  dis: 0,
-                  besardis: 0,
-                  subtotal: 0,
-                  total: 0,
-                  no_batch: '',
-                  kadaluarsa: dateToISO(new Date(new Date().setFullYear(new Date().getFullYear() + 2))),
-                  is_new_item: scanItem.is_new_item
-               });
-               addedCount++;
-           }
-       }
-       
-       recalculate();
-       
-       Swal.fire({
-         title: 'Scan Berhasil',
-         text: `${addedCount} item obat telah ditambahkan ke tabel.`,
-         icon: 'success'
-       });
-       
-       // Auto fill supplier or note if detected
-       if (data.data.supplier_name) {
-          // You could optionally match the supplier_name with the suppliers dropdown list here
-       }
-       if (data.data.tanggal_faktur) {
-          form.tgl_faktur = data.data.tanggal_faktur;
-       }
-       
-       // Menutup Paksa Modal (Bypass limitasi isScanning di dalam closeScanModal)
-       showScanModal.value = false;
-       removeScanFile();
-    } else {       Swal.fire('Info AI', data.message || 'Respons tidak valid', 'info');
+      recalculate()
+      Swal.fire({ title: 'Scan Berhasil', text: `${addedCount} item obat telah ditambahkan ke tabel.`, icon: 'success' })
+      if (data.data.tanggal_faktur) form.tgl_faktur = data.data.tanggal_faktur
+      showScanModal.value = false
+      removeScanFile()
+    } else {
+      Swal.fire('Info AI', data.message || 'Respons tidak valid', 'info')
     }
-  } catch(err) {
-     console.error("CATCH ERROR:", err);
-     let msg = 'Gagal memproses gambar ke n8n/DeepSeek';
-     if (err.response && err.response.data && err.response.data.message) {
-        msg = err.response.data.message
-     }
-     Swal.fire('Error AI', typeof msg === 'string' ? msg : JSON.stringify(msg), 'error');
+  } catch (err) {
+    Swal.fire('Error AI', err.response?.data?.message || 'Gagal memproses gambar faktur', 'error')
   } finally {
-     isScanning.value = false;
+    isScanning.value = false
   }
 }
 
 const searchBarang = async () => {
-    if(!searchQuery.value) return
-    
-    loadingSearch.value = true
-    try {
-        const { data } = await api.get('/farmasi/databarang', {
-            params: {
-                q: searchQuery.value,
-                per_page: 20
-            }
-        })
-        searchResults.value = data.data.data // Pagination object structure
-    } catch (err) {
-        console.error("Gagal mencari barang", err)
-        Swal.fire('Error', 'Gagal mencari data barang', 'error')
-    } finally {
-        loadingSearch.value = false
-    }
+  if (!searchQuery.value) return
+  loadingSearch.value = true
+  try {
+    const { data } = await api.get('/farmasi/databarang', { params: { q: searchQuery.value, per_page: 20 } })
+    searchResults.value = data.data.data
+  } catch (err) {
+    Swal.fire('Error', 'Gagal mencari data barang', 'error')
+  } finally {
+    loadingSearch.value = false
+  }
 }
 
 const selectBarang = (brg) => {
-  // Check if already in list
   const exists = items.value.find(item => item.kode_brng === brg.kode_brng)
   if (exists) {
-      Swal.fire('Info', 'Barang ini sudah ada di dalam tabel.', 'info')
-      return;
+    Swal.fire('Info', 'Barang ini sudah ada di dalam tabel.', 'info')
+    return
   }
 
   const newItem = {
-      kode_brng: brg.kode_brng,
-      nama_brng: brg.nama_brng,
-      kode_sat: brg.kode_sat,
-      nama_satuan: brg.satuan?.satuan || brg.kode_sat,
-      jumlah: 1,
-      h_pesan: brg.dasar || 0, // Using harga dasar as starting point for PO
-      dis: 0,
-      besardis: 0,
-      subtotal: 0,
-      total: 0,
-      no_batch: '',
-      kadaluarsa: dateToISO(new Date(new Date().setFullYear(new Date().getFullYear() + 2))),
-      is_new_item: false
+    kode_brng: brg.kode_brng,
+    nama_brng: brg.nama_brng,
+    kode_sat: brg.kode_sat,
+    kode_sat_kecil: brg.kode_sat,
+    kode_satbesar: brg.kode_satbesar || brg.kode_sat,
+    isi: Number(brg.isi || 1),
+    nama_satuan: brg.satuan?.satuan || brg.kode_sat,
+    jumlah: 1,
+    jumlah2: 1,
+    h_pesan: Number(brg.h_beli || brg.dasar || 0),
+    dis: 0,
+    besardis: 0,
+    subtotal: 0,
+    total: 0,
+    no_batch: '',
+    kadaluarsa: brg.expire && brg.expire !== '0000-00-00'
+      ? brg.expire
+      : dateToISO(new Date(new Date().setFullYear(new Date().getFullYear() + 2))),
+    update_harga: false,
+    is_new_item: false
   }
 
   if (mappingItemIndex.value !== null) {
-      // Kita sedang me-mapping item AI ke Master Data
-      const aiItem = items.value[mappingItemIndex.value]
-      // Pertahankan jumlah dan harga yang dibaca AI dari faktur kertas
-      newItem.jumlah = aiItem.jumlah || 1
-      newItem.h_pesan = aiItem.h_pesan || brg.dasar || 0
-      
-      // Gantikan item AI yang kosong dengan item resmi ini
-      items.value.splice(mappingItemIndex.value, 1, newItem)
-      
-      Swal.fire({
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 1500,
-          icon: 'success',
-          title: `Berhasil dipetakan ke ${brg.nama_brng}`
-      })
-      closeBarangModal() // Langsung tutup kalau milih dari mapping modal
+    const aiItem = items.value[mappingItemIndex.value]
+    newItem.jumlah = aiItem.jumlah || 1
+    newItem.h_pesan = aiItem.h_pesan || newItem.h_pesan
+    items.value.splice(mappingItemIndex.value, 1, newItem)
+    closeBarangModal()
   } else {
-      // Tambah barang biasa lewat tombol "Tambah Obat"
-      items.value.push(newItem)
-      
-      Swal.fire({
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 1500,
-          icon: 'success',
-          title: `${brg.nama_brng} ditambahkan`
-      })
+    items.value.push(newItem)
   }
-  
   recalculate()
 }
 
 const removeItem = (idx) => {
-    items.value.splice(idx, 1)
-    recalculate()
+  items.value.splice(idx, 1)
+  recalculate()
 }
 
 const recalculate = () => {
-    let subtotalRaw = 0
-    let discountSum = 0
+  let subtotalRaw = 0
+  let discountSum = 0
 
-    items.value.forEach(item => {
-        // Clean up empty lines
-        if(!item.jumlah) item.jumlah = 1;
-        if(!item.h_pesan) item.h_pesan = 0;
-        if(!item.dis) item.dis = 0;
-        
-        let itemSub = item.jumlah * item.h_pesan
-        let itemDisk = itemSub * (item.dis / 100)
-        
-        item.subtotal = itemSub
-        item.besardis = itemDisk
-        item.total = itemSub - itemDisk
+  items.value.forEach(item => {
+    if (!item.jumlah || item.jumlah < 1) item.jumlah = 1
+    if (!item.h_pesan) item.h_pesan = 0
+    if (!item.dis) item.dis = 0
 
-        subtotalRaw += itemSub
-        discountSum += itemDisk
-    })
+    // Konversi jumlah2 (satuan kecil)
+    if (item.kode_satbesar && item.kode_sat === item.kode_satbesar && item.kode_sat !== item.kode_sat_kecil) {
+      item.jumlah2 = item.jumlah * Number(item.isi || 1)
+    } else {
+      item.jumlah2 = item.jumlah
+    }
 
-    form.total1 = subtotalRaw
-    form.potongan = discountSum
-    form.total2 = subtotalRaw - discountSum
-    
-    // PPN applied on Total 2 (DPP)
-    form.ppn = (ppnPercent.value / 100) * form.total2
-    
-    // Tagihan
-    form.tagihan = form.total2 + form.ppn + (form.meterai || 0)
+    const itemSub = item.jumlah * item.h_pesan
+    const itemDisk = itemSub * (item.dis / 100)
+    item.subtotal = itemSub
+    item.besardis = itemDisk
+    item.total = itemSub - itemDisk
+
+    subtotalRaw += itemSub
+    discountSum += itemDisk
+  })
+
+  form.total1 = subtotalRaw
+  form.potongan = discountSum
+  form.total2 = subtotalRaw - discountSum
+  form.ppn = (ppnPercent.value / 100) * form.total2
+  form.tagihan = form.total2 + form.ppn + Number(form.meterai || 0)
 }
 
 const simpanTransaksi = async () => {
-    if(form.no_faktur === '' || form.kd_bangsal === '' || form.kode_suplier === '') {
-        Swal.fire('Validasi Error', 'No Faktur, Supplier, dan Gudang Tujuan tidak boleh kosong!', 'warning')
-        return
-    }
+  if (!form.no_faktur || !form.no_order || !form.kd_bangsal || !form.kode_suplier || !form.nip) {
+    Swal.fire('Validasi Error', 'No. Faktur, No. Order, Supplier, Gudang Tujuan, dan Petugas wajib diisi!', 'warning')
+    return
+  }
+  if (items.value.length === 0) {
+    Swal.fire('Validasi Error', 'Silahkan tambahkan minimal 1 item obat.', 'warning')
+    return
+  }
+  if (items.value.some(i => !i.kode_brng)) {
+    Swal.fire('Validasi Error', 'Masih ada item yang belum dipetakan ke kode barang SIMRS.', 'warning')
+    return
+  }
 
-    if(items.value.length === 0) {
-        Swal.fire('Validasi Error', 'Silahkan tambahkan minimal 1 item obat.', 'warning')
-        return
-    }
+  loading.value = true
+  try {
+    const payload = { ...form, details: items.value }
+    const { data } = await api.post('/farmasi/penerimaan-obat', payload)
+    Swal.fire('Berhasil Disimpan', data.message || 'Penerimaan obat berhasil disimpan, stok & jurnal diperbarui.', 'success')
+    items.value = []
+    form.no_order = ''
+    form.meterai = 0
+    recalculate()
+    await fetchAutoNomor()
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message || 'Gagal menyimpan faktur!', 'error')
+  } finally {
+    loading.value = false
+  }
+}
 
-    loading.value = true
+// ==================== TAB 2: RIWAYAT / CARI PEMESANAN ====================
+const loadingHistory = ref(false)
+const historyList = ref([])
+const historySummary = ref({ total_faktur: 0, total_tagihan: 0, belum_dibayar: 0 })
+const historyPagination = ref({ current_page: 1, last_page: 1, total: 0 })
+const historyFilters = reactive({
+  tgl_awal: dateToISO(new Date(new Date().setDate(new Date().getDate() - 30))),
+  tgl_akhir: dateToISO(new Date()),
+  kd_bangsal: '',
+  status: '',
+  q: '',
+})
+const showDetailModal = ref(false)
+const selectedFaktur = ref(null)
 
-    try {
-        const payload = {
-            ...form,
-            details: items.value
-        }
-        
-        // Use standard POST API
-        const { data } = await api.post('/farmasi/penerimaan-obat', payload)
-        
-        Swal.fire('Berhasil Terkirim', data.message || 'Transaksi penerimaan obat (Faktur) berhasil disimpan dan stok gudang telah ter-update.', 'success')
-        
-        // Reset form
-        items.value = []
-        form.no_faktur = ''
-        form.no_order = ''
-        recalculate()
-        
-    } catch(err) {
-        console.error(err)
-        let msg = 'Gagal menyimpan faktur!'
-        if (err.response && err.response.data && err.response.data.message) {
-            msg = err.response.data.message
-        }
-        Swal.fire('Error', msg, 'error')
-    } finally {
-        loading.value = false
+const switchToRiwayat = () => {
+  activeTab.value = 'riwayat'
+  fetchHistory(1)
+}
+
+const fetchHistory = async (page = 1) => {
+  loadingHistory.value = true
+  try {
+    const { data } = await api.get('/farmasi/penerimaan-obat', {
+      params: { ...historyFilters, page, limit: 15 }
+    })
+    if (data.success) {
+      const pag = data.data
+      historyList.value = pag.data || []
+      historyPagination.value = {
+        current_page: pag.current_page || 1,
+        last_page: pag.last_page || 1,
+        total: pag.total || 0,
+      }
+      historySummary.value = data.summary || { total_faktur: 0, total_tagihan: 0, belum_dibayar: 0 }
     }
+  } catch (err) {
+    Swal.fire('Error', 'Gagal memuat riwayat faktur', 'error')
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+const viewFakturDetail = async (noFaktur) => {
+  try {
+    const { data } = await api.get(`/farmasi/penerimaan-obat/${encodeURIComponent(noFaktur)}`)
+    if (data.success) {
+      selectedFaktur.value = data.data
+      showDetailModal.value = true
+    }
+  } catch (err) {
+    Swal.fire('Error', 'Gagal memuat detail faktur', 'error')
+  }
+}
+
+const changeFakturStatus = async (row, newStatus) => {
+  try {
+    const { data } = await api.patch(`/farmasi/penerimaan-obat/${encodeURIComponent(row.no_faktur)}/status`, {
+      status: newStatus
+    })
+    if (data.success) {
+      row.status = newStatus
+      Swal.fire({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, icon: 'success', title: 'Status diperbarui' })
+      fetchHistory(historyPagination.value.current_page)
+    }
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message || 'Gagal mengubah status', 'error')
+  }
+}
+
+const hapusFaktur = async (row) => {
+  const confirm = await Swal.fire({
+    title: `Hapus Faktur ${row.no_faktur}?`,
+    text: 'Stok gudang akan dikurangi kembali, data batch dihapus, dan jurnal pemesanan akan dibalik.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc3545',
+    confirmButtonText: 'Ya, Hapus Faktur',
+    cancelButtonText: 'Batal'
+  })
+  if (!confirm.isConfirmed) return
+
+  try {
+    const { data } = await api.delete(`/farmasi/penerimaan-obat/${encodeURIComponent(row.no_faktur)}`)
+    if (data.success) {
+      Swal.fire('Terhapus', data.message, 'success')
+      fetchHistory(historyPagination.value.current_page)
+    }
+  } catch (err) {
+    Swal.fire('Gagal', err.response?.data?.message || 'Gagal menghapus faktur', 'error')
+  }
 }
 </script>
 
@@ -712,8 +1144,6 @@ const simpanTransaksi = async () => {
 :deep(.vs__dropdown-menu) {
   z-index: 9999 !important;
 }
-
-/* Match v-select height with Bootstrap form-control */
 :deep(.vs__dropdown-toggle) {
   min-height: 38px !important;
   border-radius: 0.375rem;
@@ -737,11 +1167,7 @@ const simpanTransaksi = async () => {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 @keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: .5;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: .5; }
 }
 </style>
