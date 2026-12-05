@@ -512,38 +512,65 @@
     </div>
 
     <!-- Modal Detail Faktur Riwayat -->
-    <div v-if="showDetailModal && selectedFaktur" class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
+    <div v-if="showDetailModal && selectedFaktur" class="modal fade show" style="display: block; background-color: rgba(15,23,42,0.55);" tabindex="-1">
       <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="modal-header bg-dark text-white d-flex justify-content-between align-items-center">
-            <h5 class="modal-title">Detail Faktur: {{ selectedFaktur.no_faktur }}</h5>
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+          <div class="modal-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-2">
-              <button
-                v-if="!editingBatchEd"
-                type="button"
-                class="btn btn-sm btn-warning text-dark fw-semibold"
-                @click="startEditBatchEd"
-              >
-                <i class="fas fa-edit me-1"></i> Edit Batch &amp; ED
-              </button>
-              <button type="button" class="btn-close btn-close-white" @click="closeDetailModal"></button>
+              <span class="header-icon-badge" style="width: 28px; height: 28px; font-size: 0.8rem;">
+                <i class="fas fa-file-invoice"></i>
+              </span>
+              <div>
+                <h6 class="modal-title fw-bold text-dark mb-0 d-flex align-items-center gap-2" style="font-size: 0.92rem;">
+                  <span>Detail Faktur: {{ selectedFaktur.no_faktur }}</span>
+                  <span class="badge" style="font-size: 0.7rem;" :class="statusBadgeClass(selectedFaktur.status)">{{ selectedFaktur.status }}</span>
+                </h6>
+              </div>
             </div>
+            <button type="button" class="btn-close" @click="closeDetailModal"></button>
           </div>
-          <div class="modal-body small">
-            <div class="row g-2 mb-3 bg-light p-3 rounded">
-              <div class="col-md-4"><strong>No. Order:</strong> {{ selectedFaktur.no_order }}</div>
-              <div class="col-md-4"><strong>Supplier:</strong> {{ selectedFaktur.suplier?.nama_suplier }}</div>
-              <div class="col-md-4"><strong>Gudang:</strong> {{ selectedFaktur.bangsal?.nm_bangsal }}</div>
-              <div class="col-md-4"><strong>Tgl Pesan/Faktur/Tempo:</strong> {{ selectedFaktur.tgl_pesan }} / {{ selectedFaktur.tgl_faktur }} / {{ selectedFaktur.tgl_tempo }}</div>
-              <div class="col-md-4"><strong>Petugas:</strong> {{ selectedFaktur.petugas?.nama || selectedFaktur.nip }}</div>
-              <div class="col-md-4"><strong>Status:</strong> <span class="badge" :class="statusBadgeClass(selectedFaktur.status)">{{ selectedFaktur.status }}</span></div>
+
+          <div class="modal-body p-3 small">
+            <!-- Metadata Cards -->
+            <div class="row g-2 mb-3 p-2.5 rounded border bg-light" style="font-size: 0.78rem;">
+              <div class="col-6 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">No. Order / SP</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.no_order || '-' }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">Supplier</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.suplier?.nama_suplier || '-' }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">Gudang Tujuan</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.bangsal?.nm_bangsal || '-' }}</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">Petugas Penerima</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.petugas?.nama || selectedFaktur.nip || '-' }}</div>
+              </div>
+              <div class="col-4 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">Tgl Datang / Pesan</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.tgl_pesan || '-' }}</div>
+              </div>
+              <div class="col-4 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">Tgl Faktur</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.tgl_faktur || '-' }}</div>
+              </div>
+              <div class="col-4 col-md-3">
+                <div class="text-muted" style="font-size: 0.7rem;">Tgl Jatuh Tempo</div>
+                <div class="fw-semibold text-dark">{{ selectedFaktur.tgl_tempo || '-' }}</div>
+              </div>
             </div>
-            <div v-if="editingBatchEd" class="alert alert-warning py-2 px-3 small mb-2">
-              <i class="fas fa-info-circle me-1"></i> Mode Edit <strong>No. Batch &amp; Tgl ED</strong> aktif (aman untuk faktur berstatus <strong>{{ selectedFaktur.status }}</strong> tanpa mengubah nominal tagihan &amp; jurnal).
+
+            <div v-if="editingBatchEd" class="alert alert-warning border-warning py-2 px-3 small mb-2 d-flex align-items-center gap-2" style="font-size: 0.78rem;">
+              <i class="fas fa-info-circle"></i>
+              <span>Mode Edit <strong>No. Batch &amp; Tgl ED</strong> aktif (aman untuk faktur berstatus <strong>{{ selectedFaktur.status }}</strong> tanpa mengubah nominal tagihan &amp; jurnal).</span>
             </div>
-            <div class="table-responsive">
-              <table class="table table-bordered table-sm align-middle">
-                <thead class="table-light">
+
+            <div class="table-responsive border rounded">
+              <table class="table table-hover table-sm align-middle mb-0" style="font-size: 0.78rem;">
+                <thead class="table-light text-secondary">
                   <tr>
                     <th>Kode</th>
                     <th>Nama Barang</th>
@@ -552,50 +579,68 @@
                     <th class="text-center">Jml Kecil</th>
                     <th class="text-end">Harga</th>
                     <th class="text-center">Diskon</th>
-                    <th v-if="!editingBatchEd">Batch / ED</th>
+                    <th v-if="!editingBatchEd">Batch / Tgl ED</th>
                     <template v-else>
-                      <th style="width: 150px;">No. Batch</th>
-                      <th style="width: 140px;">Tgl ED</th>
-                      <th class="text-center" style="width: 85px;" title="Update ED ke Master Databarang">Sync ED</th>
+                      <th style="width: 145px;">No. Batch</th>
+                      <th style="width: 135px;">Tgl ED</th>
+                      <th class="text-center" style="width: 90px;" title="Update ED ke Master Databarang">
+                        <label class="d-inline-flex align-items-center gap-1 mb-0 cursor-pointer">
+                          <input type="checkbox" class="form-check-input crisp-checkbox m-0" @change="toggleAllSyncEd($event.target.checked)">
+                          <span>Sync ED</span>
+                        </label>
+                      </th>
                     </template>
                     <th class="text-end">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="(d, i) in (editingBatchEd ? batchEdForm : (selectedFaktur.detail_pesan || []))" :key="i">
-                    <td>{{ d.kode_brng }}</td>
-                    <td class="fw-semibold">{{ d.barang?.nama_brng || d.nama_brng || d.kode_brng }}</td>
-                    <td>{{ d.kode_sat }}</td>
+                    <td class="text-muted font-monospace">{{ d.kode_brng }}</td>
+                    <td class="fw-semibold text-dark">{{ d.barang?.nama_brng || d.nama_brng || d.kode_brng }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ d.kode_sat }}</span></td>
                     <td class="text-center">{{ d.jumlah }}</td>
                     <td class="text-center">{{ d.jumlah2 }}</td>
                     <td class="text-end">Rp {{ formatRupiah(d.h_pesan) }}</td>
                     <td class="text-center">{{ d.dis }}%</td>
-                    <td v-if="!editingBatchEd">{{ d.no_batch || '-' }} / {{ d.kadaluarsa }}</td>
+                    <td v-if="!editingBatchEd" class="text-nowrap">
+                      <span class="badge bg-light text-dark border me-1">{{ d.no_batch || '-' }}</span>
+                      <span class="badge" :class="d.kadaluarsa && d.kadaluarsa !== '0000-00-00' ? 'bg-info-subtle text-dark border' : 'bg-secondary-subtle text-muted border'">
+                        {{ d.kadaluarsa && d.kadaluarsa !== '0000-00-00' ? d.kadaluarsa : 'Belum diset' }}
+                      </span>
+                    </td>
                     <template v-else>
                       <td><input type="text" v-model="d.no_batch" class="form-control form-control-sm" placeholder="No. Batch"></td>
                       <td><input type="date" v-model="d.kadaluarsa" class="form-control form-control-sm"></td>
-                      <td class="text-center"><input type="checkbox" v-model="d.update_master_expire" class="form-check-input"></td>
+                      <td class="text-center"><input type="checkbox" v-model="d.update_master_expire" class="form-check-input crisp-checkbox"></td>
                     </template>
-                    <td class="text-end fw-bold">Rp {{ formatRupiah(d.total) }}</td>
+                    <td class="text-end fw-bold text-dark">Rp {{ formatRupiah(d.total) }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div class="d-flex justify-content-between align-items-center mt-2">
-              <div v-if="editingBatchEd" class="d-flex gap-2">
-                <button type="button" class="btn btn-sm btn-secondary" @click="editingBatchEd = false" :disabled="savingBatchEd">Batal</button>
-                <button type="button" class="btn btn-sm btn-success fw-semibold" @click="saveBatchEd" :disabled="savingBatchEd">
+          </div>
+
+          <div class="modal-footer bg-light border-top py-2 px-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-3 small" style="font-size: 0.78rem;">
+              <span class="text-muted">DPP: <strong class="text-dark">Rp {{ formatRupiah(selectedFaktur.total2) }}</strong></span>
+              <span class="text-muted">PPN: <strong class="text-dark">Rp {{ formatRupiah(selectedFaktur.ppn) }}</strong></span>
+              <span class="text-muted">Meterai: <strong class="text-dark">Rp {{ formatRupiah(selectedFaktur.meterai) }}</strong></span>
+              <span class="text-primary fw-bold" style="font-size: 0.9rem;">Total Tagihan: Rp {{ formatRupiah(selectedFaktur.tagihan) }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <template v-if="!editingBatchEd">
+                <button type="button" class="btn btn-sm btn-outline-secondary px-3" @click="closeDetailModal">Tutup</button>
+                <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" @click="startEditBatchEd">
+                  <i class="fas fa-edit me-1"></i> Edit Batch &amp; ED
+                </button>
+              </template>
+              <template v-else>
+                <button type="button" class="btn btn-sm btn-outline-secondary px-3" @click="editingBatchEd = false" :disabled="savingBatchEd">Batal</button>
+                <button type="button" class="btn btn-sm btn-success fw-semibold px-3" @click="saveBatchEd" :disabled="savingBatchEd">
                   <span v-if="savingBatchEd" class="spinner-border spinner-border-sm me-1"></span>
                   <i v-else class="fas fa-save me-1"></i> Simpan Batch &amp; ED
                 </button>
-              </div>
-              <div v-else></div>
-              <div class="text-end">
-                <span class="me-3">DPP: <strong>Rp {{ formatRupiah(selectedFaktur.total2) }}</strong></span>
-                <span class="me-3">PPN: <strong>Rp {{ formatRupiah(selectedFaktur.ppn) }}</strong></span>
-                <span class="me-3">Meterai: <strong>Rp {{ formatRupiah(selectedFaktur.meterai) }}</strong></span>
-                <span class="fs-6 text-primary">Total Tagihan: <strong>Rp {{ formatRupiah(selectedFaktur.tagihan) }}</strong></span>
-              </div>
+              </template>
             </div>
           </div>
         </div>
@@ -1132,6 +1177,12 @@ const closeDetailModal = () => {
   batchEdForm.value = []
 }
 
+const toggleAllSyncEd = (checked) => {
+  batchEdForm.value.forEach(item => {
+    item.update_master_expire = checked
+  })
+}
+
 const startEditBatchEd = () => {
   editingBatchEd.value = true
   batchEdForm.value = (selectedFaktur.value?.detail_pesan || []).map(d => ({
@@ -1297,6 +1348,13 @@ const hapusFaktur = async (row) => {
   background: #ffffff;
   color: #0284c7;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.crisp-checkbox {
+  border: 1.5px solid #94a3b8 !important;
+  cursor: pointer;
+}
+.crisp-checkbox:checked {
+  border-color: #0d6efd !important;
 }
 .header-icon-badge {
   width: 30px;
