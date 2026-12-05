@@ -1264,7 +1264,9 @@ const statusBadgeClass = (status) => {
 
 const viewFakturDetail = async (noFaktur) => {
   try {
-    const { data } = await api.get(`/farmasi/penerimaan-obat/${encodeURIComponent(noFaktur)}`)
+    const { data } = await api.get('/farmasi/penerimaan-obat/detail', {
+      params: { no_faktur: noFaktur }
+    })
     if (data.success) {
       selectedFaktur.value = data.data
       showDetailModal.value = true
@@ -1302,7 +1304,9 @@ const hapusFaktur = async (row) => {
   if (!confirm.isConfirmed) return
 
   try {
-    const { data } = await api.delete(`/farmasi/penerimaan-obat/${encodeURIComponent(row.no_faktur)}`)
+    const { data } = await api.delete('/farmasi/penerimaan-obat/delete', {
+      params: { no_faktur: row.no_faktur }
+    })
     if (data.success) {
       Swal.fire('Terhapus', data.message, 'success')
       fetchHistory(historyPagination.value.current_page)
