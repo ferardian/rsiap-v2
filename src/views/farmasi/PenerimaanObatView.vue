@@ -32,18 +32,6 @@
             <span>Cari &amp; Riwayat Faktur</span>
           </button>
         </div>
-
-        <button
-          v-if="activeTab === 'input'"
-          @click="simpanTransaksi"
-          :disabled="loading"
-          class="btn btn-sm btn-success d-flex align-items-center fw-semibold px-3 shadow-sm"
-          style="border-radius: 10px; height: 36px;"
-        >
-          <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-          <i v-else class="fas fa-save me-1"></i>
-          Simpan Faktur
-        </button>
       </div>
     </div>
 
@@ -290,6 +278,28 @@
               <div class="d-flex justify-content-between align-items-center pt-2 mt-2" style="border-top: 2px dashed #dee2e6;">
                 <span class="fw-bold text-dark" style="font-size: 0.9rem;">TOTAL TAGIHAN</span>
                 <span class="fw-bold text-primary" style="font-size: 1.1rem;">Rp {{ formatRupiah(form.tagihan) }}</span>
+              </div>
+              <div class="d-flex gap-2 mt-3 pt-2 border-top">
+                <button
+                  type="button"
+                  @click="resetFormInput"
+                  :disabled="loading"
+                  class="btn btn-sm btn-outline-secondary fw-semibold px-3"
+                  style="border-radius: 8px;"
+                >
+                  <i class="fas fa-undo me-1"></i> Reset
+                </button>
+                <button
+                  type="button"
+                  @click="simpanTransaksi"
+                  :disabled="loading"
+                  class="btn btn-sm btn-success flex-grow-1 d-flex align-items-center justify-content-center fw-semibold py-2 shadow-sm"
+                  style="border-radius: 8px;"
+                >
+                  <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  <i v-else class="fas fa-save me-2"></i>
+                  Simpan Faktur
+                </button>
               </div>
             </div>
           </div>
@@ -1055,6 +1065,16 @@ const recalculate = () => {
   form.total2 = subtotalRaw - discountSum
   form.ppn = (ppnPercent.value / 100) * form.total2
   form.tagihan = form.total2 + form.ppn + Number(form.meterai || 0)
+}
+
+const resetFormInput = async () => {
+  items.value = []
+  form.no_order = ''
+  form.kode_suplier = ''
+  form.meterai = 0
+  form.status = 'Belum Dibayar'
+  recalculate()
+  await fetchAutoNomor()
 }
 
 const simpanTransaksi = async () => {
