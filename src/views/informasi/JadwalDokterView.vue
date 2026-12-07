@@ -1,181 +1,396 @@
 <template>
   <div class="jadwal-dokter-page">
-    <div class="page-header">
-      <div class="header-content">
-        <div>
-          <h1><i class="fas fa-calendar-alt"></i> Jadwal Dokter</h1>
-          <p>Jadwal praktik dokter per hari dan poliklinik</p>
+    <!-- Top Header -->
+    <div class="jadwal-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <div class="d-flex align-items-center gap-3">
+        <div class="header-badge">
+          <i class="fas fa-calendar-check"></i>
         </div>
-        <button @click="openAddModal" class="btn-add-schedule">
-          <i class="fas fa-plus"></i>
-          <span>Tambah Jadwal</span>
+        <div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h1 class="page-title mb-0">Jadwal Praktik Dokter</h1>
+            <span class="today-pill">
+              <span class="today-dot"></span> Hari ini: {{ todayDayName }}
+            </span>
+          </div>
+          <p class="page-subtitle mb-0">Kelola jadwal praktik dokter spesialis &amp; umum per hari dan poliklinik</p>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-light border btn-sm px-3 py-2 fw-semibold action-btn" :disabled="loading" @click="loadSchedules">
+          <i class="fas fa-sync-alt me-1" :class="{ 'fa-spin': loading }"></i> Refresh
+        </button>
+        <button type="button" class="btn btn-primary btn-sm px-3 py-2 fw-semibold action-btn shadow-sm" @click="openAddModal()">
+          <i class="fas fa-plus me-2"></i> Tambah Jadwal
         </button>
       </div>
     </div>
 
-    <!-- Filters -->
-    <div class="filters-section">
-      <div class="filter-group">
-        <label><i class="fas fa-search"></i> Cari Dokter</label>
-        <input 
-          v-model="searchQuery" 
-          @input="handleSearch"
-          type="text" 
-          placeholder="Nama dokter..."
-          class="search-input"
+    <!-- KPI Summary Row -->
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card" :class="{ active: selectedDay === '' }" @click="selectedDay = ''">
+          <div class="kpi-icon bg-primary-subtle text-primary">
+            <i class="fas fa-calendar-alt"></i>
+          </div>
+          <div>
+            <div class="kpi-label">Total Slot Jadwal</div>
+            <div class="kpi-value">{{ allFilteredByPoliAndSearch.length }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card" :class="{ active: selectedDay === todayDayName }" @click="selectedDay = todayDayName">
+          <div class="kpi-icon bg-success-subtle text-success">
+            <i class="fas fa-stethoscope"></i>
+          </div>
+          <div>
+            <div class="kpi-label">Praktik Hari Ini</div>
+            <div class="kpi-value">{{ getCountByDay(todayDayName) }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+          <div class="kpi-icon bg-info-subtle text-info-emphasis">
+            <i class="fas fa-user-md"></i>
+          </div>
+          <div>
+            <div class="kpi-label">Dokter Terjadwal</div>
+            <div class="kpi-value">{{ uniqueDoctorCount }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+          <div class="kpi-icon bg-warning-subtle text-warning-emphasis">
+            <i class="fas fa-hospital"></i>
+          </div>
+          <div>
+            <div class="kpi-label">Poliklinik Aktif</div>
+            <div class="kpi-value">{{ uniquePoliCount }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Day Tabs + Filter Toolbar -->
+    <div class="toolbar-card mb-3">
+      <!-- Day Tabs -->
+      <div class="day-tabs-scroll mb-3">
+        <button
+          type="button"
+          class="day-tab"
+          :class="{ active: selectedDay === '' }"
+          @click="selectedDay = ''"
         >
+          <span>Semua Hari</span>
+          <span class="day-count">{{ allFilteredByPoliAndSearch.length }}</span>
+        </button>
+        <button
+          v-for="day in days"
+          :key="day"
+          type="button"
+          class="day-tab"
+          :class="{ active: selectedDay === day, 'is-today': day === todayDayName }"
+          @click="selectedDay = day"
+        >
+          <span v-if="day === todayDayName" class="today-mini-dot" title="Hari Ini"></span>
+          <span>{{ formatDayLabel(day) }}</span>
+          <span class="day-count">{{ getCountByDay(day) }}</span>
+        </button>
       </div>
 
-      <div class="filter-group">
-        <label><i class="fas fa-hospital"></i> Poliklinik</label>
-        <select v-model="selectedPoli" @change="loadSchedules" class="filter-select">
-          <option value="">Semua Poli</option>
-          <option v-for="poli in poliList" :key="poli.kd_poli" :value="poli.kd_poli">
-            {{ poli.nm_poli }}
-          </option>
-        </select>
-      </div>
+      <!-- Search, Poli Filter & View Toggle -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+          <div class="search-wrap">
+            <i class="fas fa-search search-icon"></i>
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="form-control form-control-sm search-input"
+              placeholder="Cari dokter, spesialis, atau poliklinik..."
+            />
+            <button v-if="searchQuery" type="button" class="search-clear" @click="searchQuery = ''">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
 
-      <div class="filter-group">
-        <label><i class="fas fa-calendar-day"></i> Hari</label>
-        <select v-model="selectedDay" @change="loadSchedules" class="filter-select">
-          <option value="">Semua Hari</option>
-          <option v-for="day in days" :key="day" :value="day">{{ day }}</option>
-        </select>
+          <div style="min-width: 240px;">
+            <VueSelect
+              v-model="selectedPoli"
+              :options="poliList"
+              :reduce="p => p.kd_poli"
+              label="nm_poli"
+              placeholder="Semua Poliklinik"
+              class="compact-v-select"
+            />
+          </div>
+
+          <button
+            v-if="searchQuery || selectedPoli"
+            type="button"
+            class="btn btn-light border btn-sm text-muted"
+            @click="searchQuery = ''; selectedPoli = ''"
+          >
+            <i class="fas fa-undo me-1"></i> Reset
+          </button>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="Mode Tampilan">
+          <button
+            type="button"
+            class="view-btn"
+            :class="{ active: viewMode === 'grid' }"
+            title="Tampilan Kartu"
+            @click="viewMode = 'grid'"
+          >
+            <i class="fas fa-th-large"></i>
+          </button>
+          <button
+            type="button"
+            class="view-btn"
+            :class="{ active: viewMode === 'table' }"
+            title="Tampilan Tabel"
+            @click="viewMode = 'table'"
+          >
+            <i class="fas fa-list"></i>
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Loading State -->
-    <div v-if="loading" class="loading-state">
-      <i class="fas fa-spinner fa-spin"></i>
-      <p>Memuat jadwal...</p>
+    <div v-if="loading && schedules.length === 0" class="state-box">
+      <div class="spinner-border text-primary mb-3" role="status"></div>
+      <div class="fw-semibold text-dark">Memuat jadwal praktik dokter...</div>
+      <div class="small text-muted">Mengambil data jadwal poliklinik aktif</div>
     </div>
 
-    <!-- Schedule Display -->
-    <div v-else class="schedule-container">
-      <div v-for="day in (selectedDay ? [selectedDay] : days)" :key="day" class="day-section">
-        <h2 class="day-header">
-          <i class="fas fa-calendar"></i>
-          {{ day }}
-        </h2>
+    <!-- Empty State -->
+    <div v-else-if="visibleSchedules.length === 0" class="state-box">
+      <div class="empty-circle mb-3">
+        <i class="fas fa-calendar-times"></i>
+      </div>
+      <h6 class="fw-bold text-dark mb-1">Tidak ada jadwal praktik ditemukan</h6>
+      <p class="small text-muted mb-3">Coba pilih hari lain, ubah poliklinik, atau tambahkan jadwal baru.</p>
+      <div class="d-flex justify-content-center gap-2">
+        <button v-if="searchQuery || selectedPoli || selectedDay" class="btn btn-sm btn-outline-secondary" @click="resetFilters">
+          Tampilkan Semua
+        </button>
+        <button class="btn btn-sm btn-primary" @click="openAddModal(selectedDay)">
+          <i class="fas fa-plus me-1"></i> Tambah Jadwal
+        </button>
+      </div>
+    </div>
 
-        <div v-if="getSchedulesByDay(day).length > 0" class="schedule-grid">
-          <div 
-            v-for="schedule in getSchedulesByDay(day)" 
-            :key="`${schedule.kd_dokter}-${schedule.jam_mulai}`"
-            class="schedule-card"
+    <!-- ==================== GRID VIEW ==================== -->
+    <div v-else-if="viewMode === 'grid'" class="d-flex flex-column gap-3">
+      <div v-for="day in visibleDays" :key="day" class="day-group">
+        <div class="day-group-header">
+          <div class="d-flex align-items-center gap-2">
+            <span class="day-pill-badge" :class="{ today: day === todayDayName }">
+              {{ formatDayLabel(day) }}
+            </span>
+            <span v-if="day === todayDayName" class="badge bg-success-subtle text-success rounded-pill">Hari Ini</span>
+            <span class="small text-muted">{{ getSchedulesByDay(day).length }} jadwal praktik</span>
+          </div>
+          <button type="button" class="btn btn-xs btn-outline-primary" @click="openAddModal(day)">
+            <i class="fas fa-plus me-1"></i> Tambah {{ formatDayLabel(day) }}
+          </button>
+        </div>
+
+        <div class="row g-3 mt-1">
+          <div
+            v-for="schedule in getSchedulesByDay(day)"
+            :key="`${schedule.kd_dokter}-${schedule.hari_kerja}-${schedule.jam_mulai}`"
+            class="col-xl-4 col-md-6"
           >
-            <div class="poli-badge-top">
-              {{ schedule.poliklinik?.nm_poli || 'N/A' }}
-            </div>
+            <div class="schedule-card h-100">
+              <div class="card-top-bar">
+                <span class="poli-pill" :style="{ background: getPoliSoftBg(schedule.kd_poli), color: getPoliColor(schedule.kd_poli) }">
+                  <i class="fas fa-clinic-medical me-1"></i>
+                  {{ schedule.poliklinik?.nm_poli || schedule.kd_poli || 'Poliklinik' }}
+                </span>
 
-            <div class="card-content">
-              <div class="card-actions">
-                <button @click="openEditModal(schedule)" class="btn-action btn-edit" title="Edit">
-                  <i class="fas fa-edit"></i>
-                </button>
-                <button @click="confirmDelete(schedule)" class="btn-action btn-delete" title="Hapus">
-                  <i class="fas fa-trash"></i>
-                </button>
-              </div>
-
-              <div class="doctor-section">
-                <h3 class="doctor-name">{{ schedule.dokter?.nm_dokter || 'N/A' }}</h3>
-                <span class="spesialis-tag">{{ schedule.dokter?.spesialis?.nm_sps || 'Umum' }}</span>
-              </div>
-
-              <div class="schedule-info">
-                <div class="time-info">
-                  <i class="fas fa-clock"></i>
-                  <span>{{ formatTime(schedule.jam_mulai) }} - {{ formatTime(schedule.jam_selesai) }}</span>
+                <div class="card-icon-actions">
+                  <button type="button" class="icon-btn" title="Edit Jadwal" @click="openEditModal(schedule)">
+                    <i class="fas fa-pen"></i>
+                  </button>
+                  <button type="button" class="icon-btn danger" title="Hapus Jadwal" @click="confirmDelete(schedule)">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
                 </div>
+              </div>
 
-                <div class="kuota-info" v-if="schedule.kuota">
-                  <i class="fas fa-users"></i>
-                  <span>Kuota: {{ schedule.kuota }} pasien</span>
+              <div class="doctor-row">
+                <div class="doc-avatar" :style="{ background: getPoliSoftBg(schedule.kd_poli), color: getPoliColor(schedule.kd_poli) }">
+                  {{ getDoctorInitials(schedule.dokter?.nm_dokter) }}
+                </div>
+                <div class="min-w-0">
+                  <h6 class="doctor-name mb-1" :title="schedule.dokter?.nm_dokter">
+                    {{ schedule.dokter?.nm_dokter || schedule.kd_dokter }}
+                  </h6>
+                  <span class="spesialis-badge">
+                    {{ schedule.dokter?.spesialis?.nm_sps || 'Dokter Umum' }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="meta-strip mt-auto">
+                <div class="meta-chip time">
+                  <i class="far fa-clock me-1"></i>
+                  <strong>{{ formatTime(schedule.jam_mulai) }} – {{ formatTime(schedule.jam_selesai) }}</strong>
+                  <span class="shift-tag ms-1">{{ getShiftLabel(schedule.jam_mulai) }}</span>
+                </div>
+                <div class="meta-chip kuota">
+                  <i class="fas fa-users me-1"></i>
+                  <span>{{ schedule.kuota ? `${schedule.kuota} pasien` : 'Tanpa batas' }}</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-
-        <div v-else class="no-schedule">
-          <i class="fas fa-calendar-times"></i>
-          <p>Tidak ada jadwal praktik</p>
-        </div>
       </div>
     </div>
 
-    <!-- Modal Form -->
-    <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2>
-            <i class="fas" :class="isEditMode ? 'fa-edit' : 'fa-plus'"></i>
-            {{ isEditMode ? 'Edit Jadwal' : 'Tambah Jadwal' }}
-          </h2>
-          <button @click="closeModal" class="btn-close">
-            <i class="fas fa-times"></i>
-          </button>
+    <!-- ==================== TABLE VIEW ==================== -->
+    <div v-else class="card border-0 shadow-sm rounded-4 overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 modern-table">
+          <thead>
+            <tr>
+              <th style="width: 110px;">Hari</th>
+              <th>Dokter &amp; Spesialis</th>
+              <th>Poliklinik</th>
+              <th style="width: 170px;">Jam Praktik</th>
+              <th class="text-center" style="width: 110px;">Kuota</th>
+              <th class="text-end" style="width: 110px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="schedule in visibleSchedules" :key="`${schedule.kd_dokter}-${schedule.hari_kerja}-${schedule.jam_mulai}`">
+              <td>
+                <span class="day-pill-badge sm" :class="{ today: schedule.hari_kerja === todayDayName }">
+                  {{ formatDayLabel(schedule.hari_kerja) }}
+                </span>
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="doc-avatar sm" :style="{ background: getPoliSoftBg(schedule.kd_poli), color: getPoliColor(schedule.kd_poli) }">
+                    {{ getDoctorInitials(schedule.dokter?.nm_dokter) }}
+                  </div>
+                  <div>
+                    <div class="fw-semibold text-dark">{{ schedule.dokter?.nm_dokter || schedule.kd_dokter }}</div>
+                    <small class="text-muted">{{ schedule.dokter?.spesialis?.nm_sps || 'Dokter Umum' }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="poli-pill" :style="{ background: getPoliSoftBg(schedule.kd_poli), color: getPoliColor(schedule.kd_poli) }">
+                  {{ schedule.poliklinik?.nm_poli || schedule.kd_poli }}
+                </span>
+              </td>
+              <td class="text-nowrap">
+                <span class="fw-semibold font-monospace text-dark">
+                  {{ formatTime(schedule.jam_mulai) }} – {{ formatTime(schedule.jam_selesai) }}
+                </span>
+                <span class="shift-tag ms-1">{{ getShiftLabel(schedule.jam_mulai) }}</span>
+              </td>
+              <td class="text-center">
+                <span class="badge bg-light text-dark border rounded-pill">
+                  {{ schedule.kuota ? `${schedule.kuota} pasien` : '-' }}
+                </span>
+              </td>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-xs btn-outline-secondary me-1" title="Edit Jadwal" @click="openEditModal(schedule)">
+                  <i class="fas fa-pen"></i>
+                </button>
+                <button type="button" class="btn btn-xs btn-outline-danger" title="Hapus Jadwal" @click="confirmDelete(schedule)">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL ADD / EDIT JADWAL ==================== -->
+    <div v-if="showModal" class="custom-modal-backdrop" @click.self="closeModal">
+      <div class="custom-modal-dialog">
+        <div class="custom-modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <div class="modal-icon bg-primary-subtle text-primary">
+              <i class="fas" :class="isEditMode ? 'fa-pen' : 'fa-calendar-plus'"></i>
+            </div>
+            <div>
+              <h6 class="mb-0 fw-bold">{{ isEditMode ? 'Edit Jadwal Praktik' : 'Tambah Jadwal Praktik' }}</h6>
+              <small class="text-muted">Atur dokter, poliklinik, jam praktik, dan kuota pasien</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" @click="closeModal"></button>
         </div>
 
-        <div class="modal-body">
-          <div class="form-group">
-            <label>Dokter <span class="required">*</span></label>
+        <div class="custom-modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Dokter <span class="text-danger">*</span></label>
             <VueSelect
               v-model="formData.kd_dokter"
               :options="dokterList"
               :reduce="dokter => dokter.kd_dokter"
               label="nm_dokter"
-              placeholder="Pilih Dokter"
+              placeholder="-- Pilih Dokter --"
               :disabled="isEditMode"
             />
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label>Hari <span class="required">*</span></label>
-              <select v-model="formData.hari_kerja">
-                <option value="">Pilih Hari</option>
-                <option v-for="day in days" :key="day" :value="day">{{ day }}</option>
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">Hari Praktik <span class="text-danger">*</span></label>
+              <select v-model="formData.hari_kerja" class="form-select form-select-sm" :disabled="isEditMode">
+                <option value="">-- Pilih Hari --</option>
+                <option v-for="day in days" :key="day" :value="day">{{ formatDayLabel(day) }}</option>
               </select>
             </div>
-
-            <div class="form-group">
-              <label>Poliklinik <span class="required">*</span></label>
+            <div class="col-md-7">
+              <label class="form-label small fw-semibold">Poliklinik <span class="text-danger">*</span></label>
               <VueSelect
                 v-model="formData.kd_poli"
                 :options="poliListAll"
                 :reduce="poli => poli.kd_poli"
                 label="nm_poli"
-                placeholder="Pilih Poli"
+                placeholder="-- Pilih Poliklinik --"
+                class="compact-v-select"
               />
             </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label>Jam Mulai <span class="required">*</span></label>
-              <input type="time" v-model="formData.jam_mulai">
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Jam Mulai <span class="text-danger">*</span></label>
+              <input v-model="formData.jam_mulai" type="time" class="form-control form-control-sm" />
             </div>
-
-            <div class="form-group">
-              <label>Jam Selesai <span class="required">*</span></label>
-              <input type="time" v-model="formData.jam_selesai">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Jam Selesai <span class="text-danger">*</span></label>
+              <input v-model="formData.jam_selesai" type="time" class="form-control form-control-sm" />
             </div>
           </div>
 
-          <div class="form-group">
-            <label>Kuota Pasien</label>
-            <input type="number" v-model.number="formData.kuota" min="0" placeholder="Contoh: 50">
+          <div class="mb-0">
+            <label class="form-label small fw-semibold">Kuota Pasien</label>
+            <input v-model.number="formData.kuota" type="number" min="0" class="form-control form-control-sm" placeholder="Contoh: 40 (kosongkan jika tanpa batas)" />
           </div>
         </div>
 
-        <div class="modal-footer">
-          <button @click="closeModal" class="btn-cancel">Batal</button>
-          <button @click="saveSchedule" class="btn-save" :disabled="saving">
-            <i class="fas" :class="saving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-            {{ saving ? 'Menyimpan...' : 'Simpan' }}
+        <div class="custom-modal-footer">
+          <button type="button" class="btn btn-light border btn-sm px-3" @click="closeModal">Batal</button>
+          <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" :disabled="saving" @click="saveSchedule">
+            <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+            <i v-else class="fas fa-save me-1"></i>
+            {{ saving ? 'Menyimpan...' : (isEditMode ? 'Simpan Perubahan' : 'Simpan Jadwal') }}
           </button>
         </div>
       </div>
@@ -192,20 +407,23 @@ import jadwalService from '@/services/jadwalService'
 import dokterService from '@/services/dokterService'
 import poliklinikService from '@/services/poliklinikService'
 
-// Reactive data
+const days = ['SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU', 'AKHAD']
+const dayIndexMap = ['AKHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU']
+const todayDayName = dayIndexMap[new Date().getDay()]
+
 const loading = ref(false)
 const schedules = ref([])
 const searchQuery = ref('')
 const selectedPoli = ref('')
-const selectedDay = ref('')
+const selectedDay = ref(todayDayName)
+const viewMode = ref('grid')
+
 const poliList = ref([])
 const showModal = ref(false)
 const isEditMode = ref(false)
 const saving = ref(false)
 const dokterList = ref([])
 const poliListAll = ref([])
-
-const days = ['SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU', 'AKHAD']
 
 const formData = ref({
   kd_dokter: '',
@@ -216,211 +434,115 @@ const formData = ref({
   kuota: null
 })
 
-// Load schedules
+// Color helpers per poli
+const poliPalette = [
+  { main: '#2563eb', soft: '#eff6ff' },
+  { main: '#059669', soft: '#ecfdf5' },
+  { main: '#7c3aed', soft: '#f5f3ff' },
+  { main: '#0891b2', soft: '#ecfeff' },
+  { main: '#d97706', soft: '#fffbeb' },
+  { main: '#db2777', soft: '#fdf2f8' },
+]
+const hashStr = (str) => {
+  let h = 0
+  for (let i = 0; i < (str || '').length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0
+  return h
+}
+const getPoliColor = (kd) => poliPalette[hashStr(kd) % poliPalette.length].main
+const getPoliSoftBg = (kd) => poliPalette[hashStr(kd) % poliPalette.length].soft
+
+const formatDayLabel = (day) => {
+  if (day === 'AKHAD') return 'Ahad / Minggu'
+  return day.charAt(0) + day.slice(1).toLowerCase()
+}
+
+const getDoctorInitials = (name) => {
+  if (!name) return 'DR'
+  const cleaned = String(name).replace(/^(dr\.?|drg\.?|prof\.?)\s*/i, '').trim()
+  const parts = cleaned.split(/\s+/)
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
+}
+
+const formatTime = (time) => (time ? time.substring(0, 5) : '-')
+
+const getShiftLabel = (jamMulai) => {
+  const hour = parseInt((jamMulai || '08').substring(0, 2), 10)
+  if (hour < 12) return 'Pagi'
+  if (hour < 16) return 'Siang'
+  return 'Sore'
+}
+
+// Instant client-side filtering
+const allFilteredByPoliAndSearch = computed(() => {
+  let list = schedules.value
+  if (selectedPoli.value) {
+    list = list.filter(s => s.kd_poli === selectedPoli.value)
+  }
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.toLowerCase().trim()
+    list = list.filter(s =>
+      (s.dokter?.nm_dokter || '').toLowerCase().includes(q) ||
+      (s.dokter?.spesialis?.nm_sps || '').toLowerCase().includes(q) ||
+      (s.poliklinik?.nm_poli || '').toLowerCase().includes(q)
+    )
+  }
+  return list
+})
+
+const getCountByDay = (day) => allFilteredByPoliAndSearch.value.filter(s => s.hari_kerja === day).length
+
+const getSchedulesByDay = (day) => {
+  return allFilteredByPoliAndSearch.value
+    .filter(s => s.hari_kerja === day)
+    .sort((a, b) => (a.jam_mulai || '').localeCompare(b.jam_mulai || ''))
+}
+
+const visibleDays = computed(() => {
+  const targetDays = selectedDay.value ? [selectedDay.value] : days
+  return targetDays.filter(d => getSchedulesByDay(d).length > 0)
+})
+
+const visibleSchedules = computed(() => {
+  const list = selectedDay.value
+    ? getSchedulesByDay(selectedDay.value)
+    : [...allFilteredByPoliAndSearch.value].sort((a, b) => {
+        const dDiff = days.indexOf(a.hari_kerja) - days.indexOf(b.hari_kerja)
+        return dDiff !== 0 ? dDiff : (a.jam_mulai || '').localeCompare(b.jam_mulai || '')
+      })
+  return list
+})
+
+const uniqueDoctorCount = computed(() => new Set(visibleSchedules.value.map(s => s.kd_dokter)).size)
+const uniquePoliCount = computed(() => new Set(visibleSchedules.value.map(s => s.kd_poli)).size)
+
+const resetFilters = () => {
+  searchQuery.value = ''
+  selectedPoli.value = ''
+  selectedDay.value = ''
+}
+
+// API Calls
 const loadSchedules = async () => {
   loading.value = true
   try {
-    const params = {
-      limit: 1000 // Increase limit to get all schedules
-    }
-    
-    if (selectedPoli.value) {
-      params.kd_poli = selectedPoli.value
-    }
-    
-    if (selectedDay.value) {
-      params.hari_kerja = selectedDay.value
-    }
-
-    const response = await jadwalService.getJadwalDokter(params)
-    
+    const response = await jadwalService.getJadwalDokter({ limit: 1000 })
     schedules.value = response.data.data || []
-    
-    // Extract unique poli for filter
+
     const uniquePoli = new Map()
-    schedules.value.forEach(schedule => {
-      if (schedule.poliklinik && !uniquePoli.has(schedule.kd_poli)) {
-        uniquePoli.set(schedule.kd_poli, schedule.poliklinik)
+    schedules.value.forEach(s => {
+      if (s.poliklinik && !uniquePoli.has(s.kd_poli)) {
+        uniquePoli.set(s.kd_poli, s.poliklinik)
       }
     })
-    poliList.value = Array.from(uniquePoli.values())
+    poliList.value = Array.from(uniquePoli.values()).sort((a, b) => (a.nm_poli || '').localeCompare(b.nm_poli || ''))
   } catch (error) {
     console.error('Error loading schedules:', error)
-    console.error('Error details:', error.response?.data)
   } finally {
     loading.value = false
   }
 }
 
-// Search handler with debounce
-let searchTimeout
-const handleSearch = () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    loadSchedules()
-  }, 500)
-}
-
-// Get schedules by day
-const getSchedulesByDay = (day) => {
-  let filtered = schedules.value.filter(s => s.hari_kerja === day)
-  
-  // Apply search filter
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    filtered = filtered.filter(s => 
-      s.dokter?.nm_dokter?.toLowerCase().includes(query)
-    )
-  }
-  
-  // Sort by time
-  return filtered.sort((a, b) => {
-    return a.jam_mulai.localeCompare(b.jam_mulai)
-  })
-}
-
-// Format time
-const formatTime = (time) => {
-  if (!time) return '-'
-  return time.substring(0, 5) // HH:MM
-}
-
-// Modal functions
-const openAddModal = () => {
-  isEditMode.value = false
-  formData.value = {
-    kd_dokter: '',
-    hari_kerja: '',
-    jam_mulai: '',
-    jam_selesai: '',
-    kd_poli: '',
-    kuota: null
-  }
-  showModal.value = true
-}
-
-const openEditModal = (schedule) => {
-  isEditMode.value = true
-  formData.value = {
-    kd_dokter: schedule.kd_dokter,
-    hari_kerja: schedule.hari_kerja,
-    jam_mulai: schedule.jam_mulai.substring(0, 5), // HH:MM for input
-    jam_selesai: schedule.jam_selesai.substring(0, 5),
-    kd_poli: schedule.kd_poli,
-    kuota: schedule.kuota,
-    originalJamMulai: schedule.jam_mulai // Store original for backend search
-  }
-  showModal.value = true
-}
-
-const closeModal = () => {
-  showModal.value = false
-}
-
-// Save schedule
-const saveSchedule = async () => {
-  // Validation
-  if (!formData.value.kd_dokter || !formData.value.hari_kerja || !formData.value.jam_mulai || 
-      !formData.value.jam_selesai || !formData.value.kd_poli) {
-    Swal.fire({
-      icon: 'warning',
-      title: 'Data Tidak Lengkap',
-      text: 'Mohon lengkapi semua field yang wajib diisi',
-      confirmButtonColor: '#3b82f6'
-    })
-    return
-  }
-
-  saving.value = true
-  try {
-    // Add :00 suffix to match database format (HH:MM:SS)
-    const dataToSend = {
-      ...formData.value,
-      jam_mulai: formData.value.jam_mulai + ':00',
-      jam_selesai: formData.value.jam_selesai + ':00'
-    }
-
-    if (isEditMode.value) {
-      // Use original jam_mulai for search, send new jam_mulai in data
-      const searchKey = formData.value.originalJamMulai || dataToSend.jam_mulai
-      await jadwalService.updateJadwal(
-        dataToSend.kd_dokter,
-        dataToSend.hari_kerja,
-        searchKey,
-        dataToSend
-      )
-    } else {
-      await jadwalService.createJadwal(dataToSend)
-    }
-
-    Swal.fire({
-      icon: 'success',
-      title: 'Berhasil!',
-      text: `Jadwal berhasil ${isEditMode.value ? 'diupdate' : 'ditambahkan'}`,
-      confirmButtonColor: '#3b82f6',
-      timer: 2000,
-      showConfirmButton: false
-    })
-
-    closeModal()
-    loadSchedules()
-  } catch (error) {
-    console.error('Error saving schedule:', error)
-    Swal.fire({
-      icon: 'error',
-      title: 'Gagal Menyimpan',
-      text: error.response?.data?.message || 'Terjadi kesalahan saat menyimpan jadwal',
-      confirmButtonColor: '#3b82f6'
-    })
-  } finally {
-    saving.value = false
-  }
-}
-
-// Delete schedule
-const confirmDelete = async (schedule) => {
-  const result = await Swal.fire({
-    icon: 'warning',
-    title: 'Hapus Jadwal?',
-    html: `Yakin ingin menghapus jadwal <strong>${schedule.dokter?.nm_dokter}</strong> pada hari <strong>${schedule.hari_kerja}</strong>?`,
-    showCancelButton: true,
-    confirmButtonColor: '#ef4444',
-    cancelButtonColor: '#6b7280',
-    confirmButtonText: 'Ya, Hapus!',
-    cancelButtonText: 'Batal'
-  })
-
-  if (!result.isConfirmed) return
-
-  try {
-    await jadwalService.deleteJadwal(
-      schedule.kd_dokter,
-      schedule.hari_kerja,
-      schedule.jam_mulai
-    )
-
-    Swal.fire({
-      icon: 'success',
-      title: 'Terhapus!',
-      text: 'Jadwal berhasil dihapus',
-      confirmButtonColor: '#3b82f6',
-      timer: 2000,
-      showConfirmButton: false
-    })
-
-    loadSchedules()
-  } catch (error) {
-    console.error('Error deleting schedule:', error)
-    Swal.fire({
-      icon: 'error',
-      title: 'Gagal Menghapus',
-      text: error.response?.data?.message || 'Terjadi kesalahan saat menghapus jadwal',
-      confirmButtonColor: '#3b82f6'
-    })
-  }
-}
-
-// Load master data
 const loadDokterList = async () => {
   try {
     const response = await dokterService.getAllDokter({ limit: 1000 })
@@ -439,7 +561,108 @@ const loadPoliList = async () => {
   }
 }
 
-// Initialize
+// Modal Actions
+const openAddModal = (prefillDay = '') => {
+  isEditMode.value = false
+  formData.value = {
+    kd_dokter: '',
+    hari_kerja: prefillDay || (selectedDay.value || todayDayName),
+    jam_mulai: '08:00',
+    jam_selesai: '12:00',
+    kd_poli: selectedPoli.value || '',
+    kuota: null
+  }
+  showModal.value = true
+}
+
+const openEditModal = (schedule) => {
+  isEditMode.value = true
+  formData.value = {
+    kd_dokter: schedule.kd_dokter,
+    hari_kerja: schedule.hari_kerja,
+    jam_mulai: (schedule.jam_mulai || '').substring(0, 5),
+    jam_selesai: (schedule.jam_selesai || '').substring(0, 5),
+    kd_poli: schedule.kd_poli,
+    kuota: schedule.kuota,
+    originalJamMulai: schedule.jam_mulai
+  }
+  showModal.value = true
+}
+
+const closeModal = () => {
+  showModal.value = false
+}
+
+const saveSchedule = async () => {
+  if (!formData.value.kd_dokter || !formData.value.hari_kerja || !formData.value.jam_mulai ||
+      !formData.value.jam_selesai || !formData.value.kd_poli) {
+    Swal.fire({ icon: 'warning', title: 'Data Tidak Lengkap', text: 'Mohon lengkapi semua field yang wajib diisi.' })
+    return
+  }
+  if (formData.value.jam_selesai <= formData.value.jam_mulai) {
+    Swal.fire({ icon: 'warning', title: 'Jam Tidak Valid', text: 'Jam selesai harus lebih besar dari jam mulai.' })
+    return
+  }
+
+  saving.value = true
+  try {
+    const dataToSend = {
+      ...formData.value,
+      jam_mulai: formData.value.jam_mulai + ':00',
+      jam_selesai: formData.value.jam_selesai + ':00'
+    }
+
+    if (isEditMode.value) {
+      const searchKey = formData.value.originalJamMulai || dataToSend.jam_mulai
+      await jadwalService.updateJadwal(dataToSend.kd_dokter, dataToSend.hari_kerja, searchKey, dataToSend)
+    } else {
+      await jadwalService.createJadwal(dataToSend)
+    }
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Berhasil!',
+      text: `Jadwal berhasil ${isEditMode.value ? 'diperbarui' : 'ditambahkan'}`,
+      timer: 1800,
+      showConfirmButton: false
+    })
+
+    closeModal()
+    loadSchedules()
+  } catch (error) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Gagal Menyimpan',
+      text: error.response?.data?.message || 'Terjadi kesalahan saat menyimpan jadwal'
+    })
+  } finally {
+    saving.value = false
+  }
+}
+
+const confirmDelete = async (schedule) => {
+  const result = await Swal.fire({
+    icon: 'warning',
+    title: 'Hapus Jadwal?',
+    html: `Yakin ingin menghapus jadwal <strong>${schedule.dokter?.nm_dokter}</strong> pada hari <strong>${formatDayLabel(schedule.hari_kerja)}</strong> (${formatTime(schedule.jam_mulai)} – ${formatTime(schedule.jam_selesai)})?`,
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal'
+  })
+
+  if (!result.isConfirmed) return
+
+  try {
+    await jadwalService.deleteJadwal(schedule.kd_dokter, schedule.hari_kerja, schedule.jam_mulai)
+    Swal.fire({ icon: 'success', title: 'Terhapus', text: 'Jadwal berhasil dihapus', timer: 1600, showConfirmButton: false })
+    loadSchedules()
+  } catch (error) {
+    Swal.fire({ icon: 'error', title: 'Gagal Menghapus', text: error.response?.data?.message || 'Terjadi kesalahan saat menghapus jadwal' })
+  }
+}
+
 onMounted(() => {
   loadSchedules()
   loadDokterList()
@@ -449,569 +672,482 @@ onMounted(() => {
 
 <style scoped>
 .jadwal-dokter-page {
-  min-height: 100vh;
-  background: #f9fafb;
-  padding: 2rem;
+  padding-bottom: 2rem;
 }
 
-.page-header {
-  background: white;
+/* Header */
+.jadwal-header {
+  background: #fff;
+  padding: 1.15rem 1.35rem;
   border-radius: 16px;
-  padding: 2rem;
-  margin-bottom: 2rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.header-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22);
+}
+.page-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.page-subtitle {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+.today-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 99px;
+}
+.today-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+}
+.action-btn {
+  border-radius: 10px;
+  font-size: 0.82rem;
 }
 
-.header-content {
+/* KPI Cards */
+.kpi-card {
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.kpi-card:hover {
+  border-color: #cbd5e1;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+}
+.kpi-card.active {
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+.kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.kpi-label {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+/* Toolbar & Day Tabs */
+.toolbar-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+}
+.day-tabs-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+.day-tab {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+.day-tab:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.day-tab.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.25);
+}
+.day-tab.active .day-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.day-count {
+  font-size: 0.7rem;
+  background: #e2e8f0;
+  color: #475569;
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+.today-mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+}
+.day-tab.active .today-mini-dot {
+  background: #86efac;
+}
+
+.search-wrap {
+  position: relative;
+  min-width: 250px;
+}
+.search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+.search-input {
+  padding-left: 32px;
+  padding-right: 28px;
+  border-radius: 10px;
+  border-color: #e2e8f0;
+  background: #f8fafc;
+}
+.search-input:focus {
+  background: #fff;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+.search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+.view-toggle {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 10px;
+}
+.view-btn {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  width: 32px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+}
+.view-btn.active {
+  background: #fff;
+  color: #2563eb;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Day Group */
+.day-group {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem;
+}
+.day-group-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 2rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid #f1f5f9;
 }
-
-.header-content h1 {
-  font-size: 1.75rem;
-  color: #1f2937;
-  margin: 0 0 0.5rem 0;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.header-content h1 i {
-  color: #3b82f6;
-}
-
-.header-content p {
-  color: #6b7280;
-  margin: 0;
-}
-
-/* Add Schedule Button */
-.btn-add-schedule {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  border: none;
+.day-pill-badge {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+  font-size: 0.82rem;
+  padding: 4px 12px;
   border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+.day-pill-badge.today {
+  background: #dcfce7;
+  color: #15803d;
+}
+.day-pill-badge.sm {
+  font-size: 0.74rem;
+  padding: 2px 8px;
 }
 
-.btn-add-schedule:hover {
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
-}
-
-.btn-add-schedule i {
-  font-size: 1.125rem;
-}
-
-/* Filters */
-.filters-section {
-  background: white;
-  border-radius: 16px;
-  padding: 1.5rem;
-  margin-bottom: 2rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1.5rem;
-}
-
-.filter-group label {
-  display: block;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.filter-group label i {
-  color: #3b82f6;
-}
-
-.search-input,
-.filter-select {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 1rem;
-  color: #1f2937;
-  outline: none;
-  transition: all 0.2s;
-}
-
-.search-input:focus,
-.filter-select:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-/* Loading */
-.loading-state {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: #6b7280;
-}
-
-.loading-state i {
-  font-size: 3rem;
-  color: #3b82f6;
-  margin-bottom: 1rem;
-}
-
-/* Schedule Container */
-.schedule-container {
+/* Schedule Cards */
+.schedule-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.95rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 0.8rem;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
-
-.day-section {
-  background: white;
-  border-radius: 16px;
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+.schedule-card:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.06);
 }
-
-.day-header {
-  font-size: 1.25rem;
-  color: #1f2937;
-  margin: 0 0 1.5rem 0;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid #f3f4f6;
+.card-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.poli-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 8px;
+  line-height: 1.3;
+}
+.card-icon-actions {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #64748b;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  transition: all 0.15s ease;
+}
+.icon-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.icon-btn.danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+.doctor-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
-
-.day-header i {
-  color: #3b82f6;
-}
-
-.schedule-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 1.25rem;
-}
-
-/* Schedule Card */
-.schedule-card {
-  background: white;
-  border: 2px solid #e5e7eb;
+.doc-avatar {
+  width: 42px;
+  height: 42px;
   border-radius: 12px;
-  overflow: hidden;
-  transition: all 0.2s;
-  position: relative;
-}
-
-.schedule-card:hover {
-  border-color: #3b82f6;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
-  transform: translateY(-2px);
-}
-
-/* Poli Badge at Top */
-.poli-badge-top {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: white;
-  padding: 0.625rem 1rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-align: center;
-  line-height: 1.4;
-  min-height: 48px;
+  font-weight: 700;
+  font-size: 0.85rem;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
-
-/* Card Content */
-.card-content {
-  padding: 1.25rem;
-  position: relative;
-}
-
-/* Card Actions */
-.card-actions {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  display: flex;
-  gap: 0.5rem;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.schedule-card:hover .card-actions {
-  opacity: 1;
-}
-
-.btn-action {
+.doc-avatar.sm {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-  font-size: 0.875rem;
+  font-size: 0.72rem;
+  border-radius: 9px;
 }
-
-.btn-edit {
-  background: #3b82f6;
-  color: white;
-}
-
-.btn-edit:hover {
-  background: #2563eb;
-  transform: scale(1.1);
-}
-
-.btn-delete {
-  background: #ef4444;
-  color: white;
-}
-
-.btn-delete:hover {
-  background: #dc2626;
-  transform: scale(1.1);
-}
-
-/* Doctor Section */
-.doctor-section {
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid #f3f4f6;
-}
-
 .doctor-name {
-  font-size: 1.25rem;
+  font-size: 0.94rem;
   font-weight: 700;
-  color: #1f2937;
-  margin: 0 0 0.5rem 0;
+  color: #0f172a;
   line-height: 1.3;
-  word-wrap: break-word;
 }
-
-.spesialis-tag {
+.spesialis-badge {
   display: inline-block;
-  background: #f3f4f6;
-  color: #6b7280;
-  padding: 0.375rem 0.75rem;
+  font-size: 0.73rem;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-/* Schedule Info */
-.schedule-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.time-info,
-.kuota-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9375rem;
-  color: #374151;
   font-weight: 500;
 }
-
-.time-info i,
-.kuota-info i {
-  color: #3b82f6;
-  width: 20px;
-  font-size: 1rem;
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding-top: 0.65rem;
+  border-top: 1px solid #f1f5f9;
+}
+.meta-chip {
+  font-size: 0.78rem;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+}
+.meta-chip.time i {
+  color: #2563eb;
+}
+.meta-chip.kuota {
+  color: #64748b;
+}
+.shift-tag {
+  font-size: 0.66rem;
+  font-weight: 600;
+  background: #e0f2fe;
+  color: #0369a1;
+  padding: 1px 6px;
+  border-radius: 6px;
 }
 
-/* No Schedule */
-.no-schedule {
+/* Table */
+.modern-table thead th {
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.73rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.75rem 1rem;
+}
+.modern-table tbody td {
+  padding: 0.72rem 1rem;
+  border-color: #f1f5f9;
+}
+.btn-xs {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.74rem;
+}
+
+/* States */
+.state-box {
+  background: #fff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 3.5rem 1.5rem;
   text-align: center;
-  padding: 3rem 2rem;
-  color: #9ca3af;
 }
-
-.no-schedule i {
-  font-size: 3rem;
-  margin-bottom: 1rem;
-  opacity: 0.5;
-}
-
-.no-schedule p {
-  margin: 0;
-  font-size: 1rem;
+.empty-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
 }
 
 /* Modal */
-.modal-overlay {
+.custom-modal-backdrop {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+  z-index: 1055;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
   padding: 1rem;
-  animation: fadeIn 0.2s;
 }
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.modal-content {
-  background: white;
-  border-radius: 16px;
-  max-width: 600px;
+.custom-modal-dialog {
   width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  animation: slideUp 0.3s;
+  max-width: 560px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+  overflow: visible;
+  animation: popIn 0.16s ease-out;
 }
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
 }
-
-.modal-header {
+.custom-modal-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #f1f5f9;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem;
-  border-bottom: 2px solid #f3f4f6;
+  gap: 1rem;
 }
-
-.modal-header h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  color: #1f2937;
+.custom-modal-body {
+  padding: 1.15rem 1.25rem;
+}
+.custom-modal-footer {
+  padding: 0.85rem 1.25rem;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  border-radius: 0 0 16px 16px;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
-
-.modal-header h2 i {
-  color: #3b82f6;
-}
-
-.btn-close {
+.modal-icon {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  border: none;
-  background: #f3f4f6;
-  color: #6b7280;
-  cursor: pointer;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  font-size: 0.95rem;
+  flex-shrink: 0;
 }
 
-.btn-close:hover {
-  background: #e5e7eb;
-  color: #1f2937;
-}
-
-.modal-body {
-  padding: 1.5rem;
-}
-
-.form-group {
-  margin-bottom: 1.25rem;
-}
-
-.form-group label {
-  display: block;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.required {
-  color: #ef4444;
-}
-
-.form-group input,
-.form-group select {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 1rem;
-  color: #1f2937;
-  outline: none;
-  transition: all 0.2s;
-}
-
-.form-group input:focus,
-.form-group select:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.form-group input:disabled,
-.form-group select:disabled {
-  background: #f3f4f6;
-  cursor: not-allowed;
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  padding: 1.5rem;
-  border-top: 2px solid #f3f4f6;
-}
-
-.btn-cancel,
-.btn-save {
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.btn-cancel {
-  background: #f3f4f6;
-  color: #6b7280;
-  border: none;
-}
-
-.btn-cancel:hover {
-  background: #e5e7eb;
-  color: #1f2937;
-}
-
-.btn-save {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: white;
-  border: none;
-}
-
-.btn-save:hover:not(:disabled) {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-}
-
-.btn-save:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* VueSelect Styling */
-.form-group :deep(.v-select) {
-  --vs-border-color: #e5e7eb;
-  --vs-border-width: 2px;
-  --vs-border-radius: 8px;
-}
-
-.form-group :deep(.v-select:focus-within) {
-  --vs-border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.form-group :deep(.vs__dropdown-toggle) {
-  padding: 0.5rem 0.75rem;
-}
-
-.form-group :deep(.vs__search) {
-  font-size: 1rem;
-  padding: 0.25rem 0;
-}
-
-.form-group :deep(.vs__selected) {
-  font-size: 1rem;
-  color: #1f2937;
-}
-
-.form-group :deep(.vs__dropdown-menu) {
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.form-group :deep(.vs__dropdown-option) {
-  padding: 0.75rem 1rem;
-}
-
-.form-group :deep(.vs__dropdown-option--highlight) {
-  background: #3b82f6;
-  color: white;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .jadwal-dokter-page {
-    padding: 1rem;
-  }
-
-  .page-header {
-    padding: 1rem !important;
-  }
-
-  .header-content {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 1rem !important;
-  }
-
-  .btn-add-schedule {
-    width: 100% !important;
-    justify-content: center !important;
-    padding: 0.75rem 1rem !important;
-    font-size: 0.9rem !important;
-  }
-
-  .filters-section {
-    grid-template-columns: 1fr;
-  }
-
-  .schedule-grid {
-    grid-template-columns: 1fr;
-  }
+:deep(.compact-v-select .vs__dropdown-toggle) {
+  min-height: 31px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  font-size: 0.82rem;
 }
 </style>
