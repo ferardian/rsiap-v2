@@ -37,6 +37,23 @@
 
     <!-- ==================== TAB 1: INPUT PENERIMAAN (DlgPemesanan) ==================== -->
     <div v-show="activeTab === 'input'">
+      <!-- Banner Mode Edit Faktur -->
+      <div
+        v-if="editingNoFaktur"
+        class="alert alert-warning border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mb-3 shadow-sm"
+      >
+        <div class="small">
+          <i class="fas fa-edit me-2"></i>
+          <strong>Mode Edit Faktur: <code>{{ editingNoFaktur }}</code></strong>
+          <span class="ms-2 text-dark">
+            Perubahan Qty akan menyesuaikan stok gudang sebesar <strong>selisih (delta)</strong>, dan perubahan harga/PPN/diskon otomatis membalik &amp; mencatat ulang jurnal akuntansi.
+          </span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-dark fw-semibold" @click="cancelEditFaktur">
+          <i class="fas fa-times me-1"></i> Batal Edit
+        </button>
+      </div>
+
       <!-- Informasi Faktur Form -->
       <div class="card shadow-sm mb-3 border">
         <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
@@ -54,8 +71,8 @@
               <div class="mb-2">
                 <label class="form-label compact-label mb-1">No. Faktur <span class="text-danger">*</span></label>
                 <div class="input-group input-group-sm">
-                  <input v-model="form.no_faktur" type="text" class="form-control" placeholder="Contoh: PB20261206001">
-                  <button type="button" class="btn btn-outline-secondary" @click="fetchAutoNomor" title="Generate No. Faktur Otomatis">
+                  <input v-model="form.no_faktur" type="text" class="form-control" :readonly="!!editingNoFaktur" placeholder="Contoh: PB20261206001">
+                  <button type="button" class="btn btn-outline-secondary" :disabled="!!editingNoFaktur" @click="fetchAutoNomor" title="Generate No. Faktur Otomatis">
                     <i class="fas fa-magic"></i> Auto
                   </button>
                 </div>
@@ -71,7 +88,7 @@
               </div>
               <div class="mb-0">
                 <label class="form-label compact-label mb-1">Status Pembayaran Awal</label>
-                <select v-model="form.status" class="form-select form-select-sm">
+                <select v-model="form.status" class="form-select form-select-sm" :disabled="!!editingNoFaktur">
                   <option value="Belum Dibayar">Belum Dibayar</option>
                   <option value="Titip Faktur">Titip Faktur</option>
                   <option value="Belum Lunas">Belum Lunas</option>
@@ -282,23 +299,25 @@
               <div class="d-flex gap-2 mt-3 pt-2 border-top">
                 <button
                   type="button"
-                  @click="resetFormInput"
+                  @click="editingNoFaktur ? cancelEditFaktur() : resetFormInput()"
                   :disabled="loading"
                   class="btn btn-sm btn-outline-secondary fw-semibold px-3"
                   style="border-radius: 8px;"
                 >
-                  <i class="fas fa-undo me-1"></i> Reset
+                  <i class="fas me-1" :class="editingNoFaktur ? 'fa-times' : 'fa-undo'"></i>
+                  {{ editingNoFaktur ? 'Batal Edit' : 'Reset' }}
                 </button>
                 <button
                   type="button"
                   @click="simpanTransaksi"
                   :disabled="loading"
-                  class="btn btn-sm btn-success flex-grow-1 d-flex align-items-center justify-content-center fw-semibold py-2 shadow-sm"
+                  class="btn btn-sm flex-grow-1 d-flex align-items-center justify-content-center fw-semibold py-2 shadow-sm"
+                  :class="editingNoFaktur ? 'btn-warning text-dark' : 'btn-success'"
                   style="border-radius: 8px;"
                 >
                   <span v-if="loading" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   <i v-else class="fas fa-save me-2"></i>
-                  Simpan Faktur
+                  {{ editingNoFaktur ? 'Simpan Perubahan Faktur' : 'Simpan Faktur' }}
                 </button>
               </div>
             </div>
@@ -429,6 +448,15 @@
                 <td class="text-center text-nowrap">
                   <button type="button" class="btn btn-sm btn-outline-info me-1" @click="viewFakturDetail(row.no_faktur)" title="Lihat Detail Item">
                     <i class="fas fa-eye"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-warning me-1"
+                    :disabled="row.status === 'Sudah Dibayar'"
+                    @click="startEditFaktur(row)"
+                    :title="row.status === 'Sudah Dibayar' ? 'Faktur sudah dibayar tidak dapat diedit' : 'Edit Qty, Harga, Diskon, PPN Faktur (Koreksi Delta)'"
+                  >
+                    <i class="fas fa-edit"></i>
                   </button>
                   <button
                     type="button"
@@ -1112,7 +1140,10 @@ const recalculate = () => {
   form.tagihan = form.total2 + form.ppn + Number(form.meterai || 0)
 }
 
+const editingNoFaktur = ref(null)
+
 const resetFormInput = async () => {
+  editingNoFaktur.value = null
   items.value = []
   form.no_order = ''
   form.kode_suplier = ''
@@ -1120,6 +1151,108 @@ const resetFormInput = async () => {
   form.status = 'Belum Dibayar'
   recalculate()
   await fetchAutoNomor()
+}
+
+const cancelEditFaktur = async () => {
+  await resetFormInput()
+  activeTab.value = 'riwayat'
+}
+
+const startEditFaktur = async (row) => {
+  if (row.status === 'Sudah Dibayar') {
+    Swal.fire('Tidak Diizinkan', 'Faktur yang sudah dibayar tidak dapat diedit.', 'warning')
+    return
+  }
+  try {
+    const { data } = await api.get('/farmasi/penerimaan-obat/detail', {
+      params: { no_faktur: row.no_faktur }
+    })
+    if (!data?.success || !data.data) {
+      Swal.fire('Error', 'Gagal memuat detail faktur untuk diedit.', 'error')
+      return
+    }
+    const f = data.data
+    editingNoFaktur.value = f.no_faktur
+    form.no_faktur = f.no_faktur
+    form.no_order = f.no_order || '-'
+    form.kode_suplier = f.kode_suplier || ''
+    form.kd_bangsal = f.kd_bangsal || ''
+    form.nip = f.nip || ''
+    form.tgl_pesan = f.tgl_pesan || dateToISO(new Date())
+    form.tgl_faktur = f.tgl_faktur || dateToISO(new Date())
+    form.tgl_tempo = f.tgl_tempo || dateToISO(new Date())
+    form.status = f.status || 'Belum Dibayar'
+    form.meterai = Number(f.meterai || 0)
+    ppnPercent.value = Number(f.total2 || 0) > 0 && Number(f.ppn || 0) > 0
+      ? Math.round((Number(f.ppn) / Number(f.total2)) * 10000) / 100
+      : 0
+
+    items.value = (f.detail_pesan || []).map(d => {
+      const brg = d.barang || {}
+      const jml = Number(d.jumlah || 1)
+      const jml2 = Number(d.jumlah2 || jml)
+      const isi = Number(brg.isi || (jml > 0 ? jml2 / jml : 1))
+      return {
+        kode_brng: d.kode_brng,
+        nama_brng: brg.nama_brng || d.kode_brng,
+        kode_sat: d.kode_sat || brg.kode_sat || 'Pcs',
+        kode_sat_kecil: brg.kode_sat || d.kode_sat || 'Pcs',
+        kode_satbesar: brg.kode_satbesar || d.kode_sat || 'Pcs',
+        isi: isi > 0 ? isi : 1,
+        nama_satuan: d.kode_sat || brg.kode_sat || 'Pcs',
+        jumlah: jml,
+        jumlah2: jml2,
+        h_pesan: Number(d.h_pesan || 0),
+        dis: Number(d.dis || 0),
+        besardis: Number(d.besardis || 0),
+        subtotal: Number(d.subtotal || 0),
+        total: Number(d.total || 0),
+        no_batch: d.no_batch || '',
+        kadaluarsa: d.kadaluarsa && d.kadaluarsa !== '0000-00-00' ? d.kadaluarsa : '',
+        update_harga: false,
+        is_new_item: false,
+      }
+    })
+
+    recalculate()
+    activeTab.value = 'input'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  } catch (err) {
+    Swal.fire('Error', err.response?.data?.message || 'Gagal membuka mode edit faktur.', 'error')
+  }
+}
+
+const submitUpdateFaktur = async (forceBackdate = false) => {
+  loading.value = true
+  try {
+    const payload = { ...form, details: items.value, force_backdate: forceBackdate }
+    const { data } = await api.put('/farmasi/penerimaan-obat/update', payload)
+    await Swal.fire('Berhasil Diperbarui', data.message || 'Faktur berhasil diperbarui.', 'success')
+    await resetFormInput()
+    activeTab.value = 'riwayat'
+    fetchHistory(historyPagination.value.current_page)
+  } catch (err) {
+    const resData = err.response?.data
+    if (resData?.requires_backdate_confirm) {
+      loading.value = false
+      const confirm = await Swal.fire({
+        title: 'Peringatan Tanggal Backdate (SO)',
+        html: `<div class="text-start small">${resData.message}</div>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d97706',
+        confirmButtonText: 'Ya, Tetap Simpan Perubahan',
+        cancelButtonText: 'Batal & Periksa Tanggal',
+      })
+      if (confirm.isConfirmed) {
+        await submitUpdateFaktur(true)
+      }
+      return
+    }
+    Swal.fire('Error', resData?.message || 'Gagal memperbarui faktur!', 'error')
+  } finally {
+    loading.value = false
+  }
 }
 
 const simpanTransaksi = async () => {
@@ -1133,6 +1266,11 @@ const simpanTransaksi = async () => {
   }
   if (items.value.some(i => !i.kode_brng)) {
     Swal.fire('Validasi Error', 'Masih ada item yang belum dipetakan ke kode barang SIMRS.', 'warning')
+    return
+  }
+
+  if (editingNoFaktur.value) {
+    await submitUpdateFaktur(false)
     return
   }
 

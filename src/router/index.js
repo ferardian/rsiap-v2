@@ -367,6 +367,12 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/farmasi/surat-pemesanan',
+    name: 'SuratPemesanan',
+    component: () => import('../views/farmasi/SuratPemesananView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/farmasi/penerimaan-obat',
     name: 'PenerimaanObat',
     component: () => import('../views/farmasi/PenerimaanObatView.vue'),
@@ -382,6 +388,12 @@ const routes = [
     path: '/farmasi/riwayat-obat',
     name: 'RiwayatObat',
     component: () => import('../views/farmasi/RiwayatObatView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/farmasi/audit-stok',
+    name: 'AuditStok',
+    component: () => import('../views/farmasi/AuditStokView.vue'),
     meta: { requiresAuth: true }
   },
   {
