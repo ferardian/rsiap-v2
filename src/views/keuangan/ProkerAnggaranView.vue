@@ -157,7 +157,7 @@
               <span class="badge bg-danger rounded-pill ms-2 font-monospace">{{ totalPengadaanItems }}</span>
             </button>
           </li>
-          <!-- Tab 3: Daftar 40 Unit Kerja -->
+          <!-- Tab 3: Daftar Unit Kerja -->
           <li class="nav-item">
             <button 
               class="nav-link py-2 px-3 fw-bold rounded-top-3 d-flex align-items-center"
@@ -165,14 +165,15 @@
               @click="activeTab = 'units'"
             >
               <i class="fas fa-building me-2"></i>
-              Daftar 40 Unit Kerja & Pengesahan
+              Daftar Unit Kerja & Pengesahan
+              <span class="badge bg-primary-subtle text-primary rounded-pill ms-2 font-monospace">{{ units.length }}</span>
             </button>
           </li>
-          <!-- Tab 4: Portal Pengisian Unit (BARU & LENGKAP!) -->
+          <!-- Tab 4: Portal Pengisian Unit -->
           <li class="nav-item">
             <button 
-              class="nav-link py-2 px-3 fw-bold rounded-top-3 d-flex align-items-center bg-primary-subtle text-primary border-primary-subtle"
-              :class="{ 'active bg-primary text-white border-primary shadow-sm': activeTab === 'portal_unit' }"
+              class="nav-link py-2 px-3 fw-bold rounded-top-3 d-flex align-items-center"
+              :class="{ 'active text-primary border-bottom-0': activeTab === 'portal_unit' }"
               @click="activeTab = 'portal_unit'"
             >
               <i class="fas fa-edit me-2"></i>
@@ -459,18 +460,18 @@
         <!-- TAB 3: DAFTAR 40 UNIT KERJA & PENGESAHAN -->
         <!-- ============================================================== -->
         <div v-if="activeTab === 'units'">
-          <!-- Filter Search Unit -->
+          <!-- Filter Unit Searchable Dropdown -->
           <div class="row g-3 align-items-center mb-3">
             <div class="col-12 col-md-6">
-              <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
-                <input 
-                  type="text" 
-                  class="form-control rounded-end-3" 
-                  placeholder="Cari nama instalasi, ruang, atau komite..." 
-                  v-model="searchUnitText"
-                />
-              </div>
+              <v-select
+                v-model="selectedFilterUnitId"
+                :options="unitSelectOptions"
+                :reduce="opt => opt.id"
+                label="label"
+                placeholder="Cari & pilih unit kerja / instalasi / komite..."
+                :clearable="true"
+                class="rka-vselect"
+              />
             </div>
             <div class="col-12 col-md-3">
               <select class="form-select form-select-sm rounded-3" v-model="filterUnitStatus">
@@ -498,7 +499,7 @@
                   <th class="text-center py-3">Item Pengadaan</th>
                   <th class="text-end py-3">Total Belanja</th>
                   <th class="text-center py-3">Status Pengesahan</th>
-                  <th class="pe-3 text-center py-3" style="width: 140px;">Aksi</th>
+                  <th class="pe-3 text-center py-3" style="width: 155px; min-width: 145px;">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -538,7 +539,7 @@
                   </td>
                   <td class="pe-3 text-center py-3">
                     <button 
-                      class="btn btn-sm btn-primary rounded-3 px-3 py-1 fw-bold d-flex align-items-center justify-content-center mx-auto"
+                      class="btn btn-sm btn-primary rounded-3 px-3 py-1 fw-bold d-inline-flex align-items-center justify-content-center text-nowrap"
                       @click="openUnitDetailModal(u.id)"
                     >
                       <i class="fas fa-folder-open me-1"></i> Buka Unit
@@ -561,11 +562,16 @@
                 <label class="form-label small fw-bold text-muted mb-1">
                   <i class="fas fa-hospital-user text-primary me-1"></i> Pilih Unit Kerja Anda:
                 </label>
-                <select class="form-select fw-bold rounded-3" v-model="portalSelectedUnitId" @change="onPortalUnitChange">
-                  <option v-for="u in units" :key="u.id" :value="u.id">
-                    {{ u.nama_unit }} {{ u.bagian ? `(${u.bagian})` : '' }}
-                  </option>
-                </select>
+                <v-select
+                  v-model="portalSelectedUnitId"
+                  :options="unitSelectOptions"
+                  :reduce="opt => opt.id"
+                  label="label"
+                  placeholder="Cari & pilih unit kerja..."
+                  :clearable="false"
+                  @option:selected="onPortalUnitChange"
+                  class="rka-vselect fw-bold"
+                />
               </div>
 
               <!-- Status & Lock Warning -->
@@ -702,6 +708,32 @@
             </div>
 
             <div class="card-body p-4">
+              <!-- Search Bar inside Portal Pengisian Unit -->
+              <div class="row g-2 align-items-center mb-3">
+                <div class="col-12 col-md-5 col-lg-4">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white border-end-0 text-muted">
+                      <i class="fas fa-search"></i>
+                    </span>
+                    <input
+                      v-model="portalSearchQuery"
+                      type="text"
+                      class="form-control border-start-0"
+                      placeholder="Cari item, proker, diklat, SDM, atau rapat..."
+                    />
+                    <button
+                      v-if="portalSearchQuery"
+                      type="button"
+                      class="btn btn-outline-secondary"
+                      @click="portalSearchQuery = ''"
+                      title="Bersihkan pencarian"
+                    >
+                      <i class="fas fa-times"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <!-- SubTab: PENGADAAN -->
               <div v-if="portalSubTab === 'pengadaan'">
                 <div class="table-responsive">
@@ -725,7 +757,7 @@
                           Belum ada usulan pengadaan barang. Klik tombol <strong>+ Tambah Barang / Sarana</strong> di atas untuk menambahkan.
                         </td>
                       </tr>
-                      <tr v-for="(p, pIdx) in currentPortalUnit.pengadaan" :key="p.id">
+                      <tr v-for="(p, pIdx) in filteredPortalPengadaan" :key="p.id">
                         <td class="ps-2 text-muted fw-bold">{{ pIdx + 1 }}</td>
                         <td>
                           <span class="badge bg-light text-dark border">{{ p.kategori.replace('_', ' ') }}</span>
@@ -781,7 +813,7 @@
                   Belum ada usulan program kerja. Klik tombol <strong>+ Tambah Program Kerja</strong> di atas.
                 </div>
                 <div v-else class="row g-3">
-                  <div v-for="pk in currentPortalUnit.program_kerja" :key="pk.id" class="col-12 col-md-6">
+                  <div v-for="pk in filteredPortalProker" :key="pk.id" class="col-12 col-md-6">
                     <div class="card border rounded-4 p-3 h-100 shadow-sm bg-white position-relative">
                       <div class="d-flex justify-content-between align-items-center mb-2">
                         <span class="badge rounded-pill" :class="pk.jenis === 'efisiensi' ? 'bg-success' : 'bg-primary'">
@@ -836,7 +868,7 @@
                       <tr v-if="!currentPortalUnit.pelatihan || currentPortalUnit.pelatihan.length === 0">
                         <td colspan="7" class="text-center py-4 text-muted">Belum ada usulan pelatihan.</td>
                       </tr>
-                      <tr v-for="(pl, plIdx) in currentPortalUnit.pelatihan" :key="pl.id">
+                      <tr v-for="(pl, plIdx) in filteredPortalPelatihan" :key="pl.id">
                         <td>{{ plIdx + 1 }}</td>
                         <td><span class="badge bg-info-subtle text-info">{{ pl.jenis }}</span></td>
                         <td class="fw-bold">{{ pl.nama_pelatihan }}</td>
@@ -875,7 +907,7 @@
                       <tr v-if="!currentPortalUnit.sdm || currentPortalUnit.sdm.length === 0">
                         <td colspan="5" class="text-center py-4 text-muted">Belum ada usulan tambahan tenaga baru.</td>
                       </tr>
-                      <tr v-for="(sdm, sIdx) in currentPortalUnit.sdm" :key="sdm.id">
+                      <tr v-for="(sdm, sIdx) in filteredPortalSdm" :key="sdm.id">
                         <td>{{ sIdx + 1 }}</td>
                         <td class="fw-bold text-dark">{{ sdm.jabatan }}</td>
                         <td class="text-center font-monospace">{{ sdm.jumlah_orang }} Orang</td>
@@ -913,7 +945,7 @@
                       <tr v-if="!currentPortalUnit.rapat || currentPortalUnit.rapat.length === 0">
                         <td colspan="6" class="text-center py-4 text-muted">Belum ada agenda rapat berbayar.</td>
                       </tr>
-                      <tr v-for="(rp, rIdx) in currentPortalUnit.rapat" :key="rp.id">
+                      <tr v-for="(rp, rIdx) in filteredPortalRapat" :key="rp.id">
                         <td>{{ rIdx + 1 }}</td>
                         <td><span class="badge bg-light text-dark border">{{ rp.jenis }}</span></td>
                         <td class="fw-bold">{{ rp.nama_rapat }}</td>
@@ -958,11 +990,11 @@
           </div>
 
           <!-- Modal Sub-Nav Tabs -->
-          <div class="bg-light border-bottom px-4 pt-2">
-            <ul class="nav nav-pills gap-2" role="tablist">
+          <div class="bg-light border-bottom px-4 py-2">
+            <ul class="nav nav-pills flex-nowrap overflow-x-auto gap-2 pb-1" role="tablist">
               <li class="nav-item">
                 <button 
-                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill"
+                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill text-nowrap fs-8"
                   :class="{ 'active bg-primary text-white': unitTab === 'pengadaan' }"
                   @click="unitTab = 'pengadaan'"
                 >
@@ -971,16 +1003,16 @@
               </li>
               <li class="nav-item">
                 <button 
-                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill"
+                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill text-nowrap fs-8"
                   :class="{ 'active bg-primary text-white': unitTab === 'proker' }"
                   @click="unitTab = 'proker'"
                 >
-                  <i class="fas fa-tasks me-1"></i> Proker Efisiensi & Mutu ({{ selectedUnitDetail.program_kerja?.length || 0 }})
+                  <i class="fas fa-tasks me-1"></i> Proker & Mutu ({{ selectedUnitDetail.program_kerja?.length || 0 }})
                 </button>
               </li>
               <li class="nav-item">
                 <button 
-                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill"
+                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill text-nowrap fs-8"
                   :class="{ 'active bg-primary text-white': unitTab === 'diklat' }"
                   @click="unitTab = 'diklat'"
                 >
@@ -989,7 +1021,7 @@
               </li>
               <li class="nav-item">
                 <button 
-                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill"
+                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill text-nowrap fs-8"
                   :class="{ 'active bg-primary text-white': unitTab === 'rapat' }"
                   @click="unitTab = 'rapat'"
                 >
@@ -998,7 +1030,7 @@
               </li>
               <li class="nav-item">
                 <button 
-                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill"
+                  class="nav-link btn-sm py-1 px-3 fw-bold rounded-pill text-nowrap fs-8"
                   :class="{ 'active bg-primary text-white': unitTab === 'proyeksi' }"
                   @click="unitTab = 'proyeksi'"
                 >
@@ -1609,6 +1641,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useToast } from 'vue-toastification'
 import * as XLSX from 'xlsx'
+import vSelect from 'vue-select'
+import 'vue-select/dist/vue-select.css'
 import rkaService from '@/services/rkaService'
 
 const toast = useToast()
@@ -1625,8 +1659,9 @@ const disposisiData = ref([])
 const disposisiSummary = ref({ total_item: 0, total_biaya: 0 })
 
 // Filter states
-const searchUnitText = ref('')
+const selectedFilterUnitId = ref('')
 const filterUnitStatus = ref('')
+const portalSearchQuery = ref('')
 const disposisiFilter = ref({
   target: 'all',
   status: '',
@@ -1816,14 +1851,89 @@ const totalPengadaanItems = computed(() => {
   return summary.value.disposisi_summary.reduce((s, d) => s + Number(d.total_item), 0)
 })
 
-// Filtered Units
+// Filtered & Sorted Units
+const sortedUnits = computed(() => {
+  return [...units.value].sort((a, b) =>
+    (a.nama_unit || '').localeCompare(b.nama_unit || '', 'id')
+  )
+})
+
+const formatUnitOptionLabel = (u) => {
+  const name = (u.nama_unit || '').trim()
+  const bag = (u.bagian || '').trim()
+  if (!bag || bag.toLowerCase() === name.toLowerCase() || /^\d{4}$/.test(bag)) {
+    return name
+  }
+  return `${name} (${bag})`
+}
+
+const unitSelectOptions = computed(() =>
+  sortedUnits.value.map(u => ({
+    id: u.id,
+    label: formatUnitOptionLabel(u)
+  }))
+)
+
+const filteredPortalPengadaan = computed(() => {
+  const list = currentPortalUnit.value?.pengadaan || []
+  const q = portalSearchQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(i =>
+    (i.nama_item || '').toLowerCase().includes(q) ||
+    (i.kategori || '').toLowerCase().includes(q) ||
+    (i.spesifikasi_alasan || '').toLowerCase().includes(q) ||
+    (i.target_disposisi || '').toLowerCase().includes(q)
+  )
+})
+
+const filteredPortalProker = computed(() => {
+  const list = currentPortalUnit.value?.program_kerja || []
+  const q = portalSearchQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(i =>
+    (i.judul_program || '').toLowerCase().includes(q) ||
+    (i.deskripsi || '').toLowerCase().includes(q) ||
+    (i.jenis || '').toLowerCase().includes(q)
+  )
+})
+
+const filteredPortalPelatihan = computed(() => {
+  const list = currentPortalUnit.value?.pelatihan || []
+  const q = portalSearchQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(i =>
+    (i.nama_pelatihan || '').toLowerCase().includes(q) ||
+    (i.deskripsi_sasaran || '').toLowerCase().includes(q) ||
+    (i.jenis || '').toLowerCase().includes(q)
+  )
+})
+
+const filteredPortalSdm = computed(() => {
+  const list = currentPortalUnit.value?.sdm || []
+  const q = portalSearchQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(i =>
+    (i.jabatan || '').toLowerCase().includes(q) ||
+    (i.justifikasi || '').toLowerCase().includes(q)
+  )
+})
+
+const filteredPortalRapat = computed(() => {
+  const list = currentPortalUnit.value?.rapat || []
+  const q = portalSearchQuery.value.trim().toLowerCase()
+  if (!q) return list
+  return list.filter(i =>
+    (i.nama_rapat || '').toLowerCase().includes(q) ||
+    (i.deskripsi || '').toLowerCase().includes(q) ||
+    (i.jenis || '').toLowerCase().includes(q)
+  )
+})
+
 const filteredUnits = computed(() => {
   return units.value.filter(u => {
-    const matchSearch = !searchUnitText.value || 
-      u.nama_unit.toLowerCase().includes(searchUnitText.value.toLowerCase()) ||
-      (u.bagian && u.bagian.toLowerCase().includes(searchUnitText.value.toLowerCase()))
+    const matchUnit = !selectedFilterUnitId.value || u.id === selectedFilterUnitId.value
     const matchStatus = !filterUnitStatus.value || u.status_approval === filterUnitStatus.value
-    return matchSearch && matchStatus
+    return matchUnit && matchStatus
   })
 })
 
@@ -2347,4 +2457,20 @@ onMounted(() => {
 .fs-8 { font-size: 0.75rem; }
 .cursor-pointer { cursor: pointer; }
 .tracking-wider { letter-spacing: 0.05em; }
+.rka-vselect :deep(.vs__dropdown-toggle) {
+  background-color: #ffffff;
+  border-color: #dee2e6;
+  border-radius: 0.5rem;
+  min-height: 36px;
+  padding: 2px 6px;
+  font-size: 0.875rem;
+}
+.rka-vselect :deep(.vs__dropdown-menu) {
+  border-radius: 0.5rem;
+  border-color: #dee2e6;
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.1);
+  font-size: 0.875rem;
+  max-height: 280px;
+  z-index: 1050;
+}
 </style>

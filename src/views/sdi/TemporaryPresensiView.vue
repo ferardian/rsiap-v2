@@ -44,8 +44,8 @@
 
     <!-- Filter Section -->
     <div class="filter-card glass-effect mb-4 animate-fade">
-      <div class="row align-items-end">
-        <div class="col-lg-4 col-md-6 mb-3 mb-md-0">
+      <div class="row align-items-end g-3">
+        <div class="col-lg-4 col-md-6">
           <label class="form-label-custom">Pencarian Pegawai</label>
           <div class="search-input-wrapper">
             <i class="fas fa-search search-icon"></i>
@@ -58,10 +58,20 @@
             >
           </div>
         </div>
+
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label-custom">Departemen</label>
+          <select v-model="filters.departemen" class="form-select modern-select" @change="onFilterChange">
+            <option value="">Semua Departemen</option>
+            <option v-for="dept in departemenList" :key="dept.dep_id" :value="dept.dep_id">
+              {{ dept.nama }}
+            </option>
+          </select>
+        </div>
         
-        <div class="col-lg-3 col-md-4 mb-3 mb-md-0">
+        <div class="col-lg-3 col-md-6">
           <label class="form-label-custom">Status Absensi</label>
-          <select v-model="filters.status" class="form-select modern-select" @change="fetchData">
+          <select v-model="filters.status" class="form-select modern-select" @change="onFilterChange">
             <option value="">Semua Status</option>
             <option value="Tepat Waktu">Tepat Waktu</option>
             <option value="Terlambat Toleransi">Terlambat Toleransi</option>
@@ -70,10 +80,10 @@
           </select>
         </div>
 
-        <div class="col-lg-5 col-md-2 text-md-end">
-           <button class="btn btn-refresh ripple" @click="fetchData" :disabled="loading">
+        <div class="col-lg-2 col-md-6 text-md-end">
+           <button class="btn btn-refresh ripple w-100 w-lg-auto" @click="fetchData" :disabled="loading">
              <i class="fas fa-sync-alt" :class="{'fa-spin': loading}"></i>
-             <span class="d-none d-md-inline ms-2">Muat Ulang</span>
+             <span class="ms-2">Muat Ulang</span>
            </button>
         </div>
       </div>
@@ -212,11 +222,13 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
 import temporaryPresensiService from '@/services/temporaryPresensiService';
+import departemenService from '@/services/departemenService';
 import dayjs from 'dayjs';
 import debounce from 'lodash/debounce';
 
 const loading = ref(false);
 const presensiList = ref([]);
+const departemenList = ref([]);
 const pagination = reactive({
   current_page: 1,
   last_page: 1,
@@ -227,6 +239,7 @@ const pagination = reactive({
 
 const filters = reactive({
   search: '',
+  departemen: '',
   status: ''
 });
 
@@ -246,6 +259,7 @@ const fetchData = async () => {
     const params = {
       page: pagination.current_page,
       search: filters.search,
+      departemen: filters.departemen,
       status: filters.status,
       limit: 15
     };
@@ -269,6 +283,11 @@ const fetchData = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const onFilterChange = () => {
+  pagination.current_page = 1;
+  fetchData();
 };
 
 const onSearch = debounce(() => {
@@ -325,7 +344,18 @@ const handleImgError = (e) => {
   e.target.src = 'https://placehold.co/600x400/e9ecef/adb5bd?text=No+Photo';
 };
 
+const fetchDepartemen = async () => {
+  try {
+    const response = await departemenService.index({ limit: 200 });
+    const raw = response?.data?.data;
+    departemenList.value = Array.isArray(raw) ? raw : (raw?.data || []);
+  } catch (error) {
+    console.error('Failed to fetch departemen:', error);
+  }
+};
+
 onMounted(() => {
+  fetchDepartemen();
   fetchData();
 });
 </script>

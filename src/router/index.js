@@ -561,6 +561,12 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/keuangan/laporan-billing-tindakan',
+    name: 'LaporanBillingTindakan',
+    component: () => import('../views/keuangan/LaporanBillingTindakanView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/timeline',
     name: 'TimelineProgram',
     component: () => import('../views/timeline/TimelineProgramView.vue'),

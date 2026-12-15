@@ -128,8 +128,8 @@ export const satuSehatService = {
   },
 
   // Dashboard
-  getDashboard() {
-    return api.get('/satusehat/dashboard')
+  getDashboard(params = {}) {
+    return api.get('/satusehat/dashboard', { params })
   },
 
   // KFA Mapping
