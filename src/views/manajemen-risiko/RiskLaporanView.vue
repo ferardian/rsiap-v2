@@ -124,10 +124,10 @@
               <div v-if="item.rekom_transfer"><strong>Transfer:</strong> {{ item.rekom_transfer }}</div>
             </td>
             <!-- Residual -->
-            <td class="text-center">{{ item.dampak_sisa }}</td>
-            <td class="text-center">{{ item.frekuensi_sisa }}</td>
-            <td class="text-center fw-bold" :class="getTextColorByLevel(item.level_sisa)">
-              {{ item.skor_sisa }}
+            <td class="text-center">{{ item.dampak_sisa ?? '-' }}</td>
+            <td class="text-center">{{ item.frekuensi_sisa ?? '-' }}</td>
+            <td class="text-center fw-bold" :class="item.level_sisa ? getTextColorByLevel(item.level_sisa) : 'text-muted'">
+              {{ item.skor_sisa ?? '-' }}
             </td>
             <td>{{ item.risk_owner?.nama || '-' }}</td>
           </tr>

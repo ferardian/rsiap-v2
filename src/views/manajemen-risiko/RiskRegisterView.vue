@@ -217,13 +217,18 @@
                   </ul>
                 </td>
                 <!-- Skor Residual -->
-                <td class="text-center bg-success-subtle">
-                  <div class="fw-bold font-monospace fs-6">
-                    {{ item.dampak_sisa }} × {{ item.frekuensi_sisa }} = {{ item.skor_sisa }}
-                  </div>
-                  <span class="badge rounded-pill" :class="getLevelBadgeClass(item.level_sisa)">
-                    {{ item.level_sisa.toUpperCase() }}
-                  </span>
+                <td class="text-center" :class="item.skor_sisa ? 'bg-success-subtle' : 'bg-light'">
+                  <template v-if="item.skor_sisa && item.level_sisa">
+                    <div class="fw-bold font-monospace fs-6">
+                      {{ item.dampak_sisa }} × {{ item.frekuensi_sisa }} = {{ item.skor_sisa }}
+                    </div>
+                    <span class="badge rounded-pill" :class="getLevelBadgeClass(item.level_sisa)">
+                      {{ item.level_sisa.toUpperCase() }}
+                    </span>
+                  </template>
+                  <template v-else>
+                    <div class="text-muted small fst-italic">Belum dinilai</div>
+                  </template>
                 </td>
                 <td class="small" style="min-width: 140px;">
                   <div class="fw-semibold text-slate-800">{{ item.risk_owner?.nama || '-' }}</div>
@@ -634,10 +639,10 @@
                     <div class="section-badge-num">5</div>
                     <div>
                       <div class="section-title">Peringkat Risiko Sisa (Residual)</div>
-                      <div class="section-desc">Ekspektasi penurunan skor risiko setelah implementasi rencana pengendalian</div>
+                      <div class="section-desc">Ekspektasi penurunan skor risiko setelah implementasi rencana pengendalian (opsional saat input awal)</div>
                     </div>
                   </div>
-                  <span class="badge bg-slate-100 text-slate-600 border border-slate-200 small">Residual Scoring</span>
+                  <span class="badge bg-slate-100 text-slate-600 border border-slate-200 small">Opsional</span>
                 </div>
 
                 <div class="row g-3 align-items-stretch">
@@ -646,9 +651,10 @@
                       <div class="col-12 col-md-6">
                         <label class="form-label-clean">
                           <span>Dampak Sisa (D):</span>
-                          <span class="fw-bold text-slate-800">Tingkat {{ form.dampak_sisa }}</span>
+                          <span class="fw-bold text-slate-800">{{ form.dampak_sisa ? `Tingkat ${form.dampak_sisa}` : 'Belum diisi' }}</span>
                         </label>
-                        <select v-model.number="form.dampak_sisa" class="form-select form-select-clean" required>
+                        <select v-model="form.dampak_sisa" class="form-select form-select-clean">
+                          <option :value="null">— Belum dinilai —</option>
                           <option :value="1">1 - Sangat Rendah</option>
                           <option :value="2">2 - Rendah</option>
                           <option :value="3">3 - Sedang</option>
@@ -660,9 +666,10 @@
                       <div class="col-12 col-md-6">
                         <label class="form-label-clean">
                           <span>Probabilitas Sisa (F):</span>
-                          <span class="fw-bold text-slate-800">Tingkat {{ form.frekuensi_sisa }}</span>
+                          <span class="fw-bold text-slate-800">{{ form.frekuensi_sisa ? `Tingkat ${form.frekuensi_sisa}` : 'Belum diisi' }}</span>
                         </label>
-                        <select v-model.number="form.frekuensi_sisa" class="form-select form-select-clean" required>
+                        <select v-model="form.frekuensi_sisa" class="form-select form-select-clean">
+                          <option :value="null">— Belum dinilai —</option>
                           <option :value="1">1 - Sangat Jarang</option>
                           <option :value="2">2 - Jarang Terjadi</option>
                           <option :value="3">3 - Mungkin Terjadi</option>
@@ -674,46 +681,63 @@
 
                     <!-- Progress Indicator -->
                     <div class="mt-3 p-2.5 rounded-3 bg-white border border-slate-200 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                      <div class="d-flex align-items-center gap-2 small">
-                        <i class="fas fa-chart-line text-primary"></i>
-                        <span class="text-slate-600">Efektivitas Mitigasi:</span>
-                        <span v-if="scoreReduction > 0" class="badge bg-success-subtle text-success border border-success-subtle">
-                          <i class="fas fa-arrow-trend-down me-1"></i> Skor Turun {{ scoreReduction }} Poin (-{{ scoreReductionPercent }}%)
-                        </span>
-                        <span v-else-if="scoreReduction === 0" class="badge bg-light text-muted border">
-                          Skor Tidak Berubah
-                        </span>
-                        <span v-else class="badge bg-danger-subtle text-danger border border-danger-subtle">
-                          Skor Meningkat (+{{ Math.abs(scoreReduction) }} Poin)
-                        </span>
-                      </div>
+                      <template v-if="hasSkorSisa">
+                        <div class="d-flex align-items-center gap-2 small">
+                          <i class="fas fa-chart-line text-primary"></i>
+                          <span class="text-slate-600">Efektivitas Mitigasi:</span>
+                          <span v-if="scoreReduction > 0" class="badge bg-success-subtle text-success border border-success-subtle">
+                            <i class="fas fa-arrow-trend-down me-1"></i> Skor Turun {{ scoreReduction }} Poin (-{{ scoreReductionPercent }}%)
+                          </span>
+                          <span v-else-if="scoreReduction === 0" class="badge bg-light text-muted border">
+                            Skor Tidak Berubah
+                          </span>
+                          <span v-else class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                            Skor Meningkat (+{{ Math.abs(scoreReduction) }} Poin)
+                          </span>
+                        </div>
 
-                      <span class="small text-muted" style="font-size: 0.72rem;">
-                        Target: D ({{ form.dampak_sisa }}) × F ({{ form.frekuensi_sisa }}) = {{ calcScoreSisa }}
-                      </span>
+                        <span class="small text-muted" style="font-size: 0.72rem;">
+                          Target: D ({{ form.dampak_sisa }}) × F ({{ form.frekuensi_sisa }}) = {{ calcScoreSisa }}
+                        </span>
+                      </template>
+                      <template v-else>
+                        <div class="d-flex align-items-center gap-2 small text-muted">
+                          <i class="fas fa-info-circle text-secondary"></i>
+                          <span>Skor risiko sisa belum diisi. Anda dapat mengosongkannya terlebih dahulu dan mengisi saat evaluasi berkala.</span>
+                        </div>
+                      </template>
                     </div>
                   </div>
 
                   <!-- Right Side Score Card -->
                   <div class="col-12 col-lg-4">
-                    <div class="score-summary-card" :class="getScoreCardClass(calcLevelSisa)">
+                    <div class="score-summary-card" :class="hasSkorSisa ? getScoreCardClass(calcLevelSisa) : 'score-card-empty'">
                       <div class="small fw-semibold text-uppercase tracking-wide" style="font-size: 0.7rem; opacity: 0.85;">
                         Skor Risiko Sisa (Residual)
                       </div>
-                      <div class="score-val-big">
-                        {{ calcScoreSisa }}
-                      </div>
-                      <div class="small mb-2" style="font-size: 0.72rem; opacity: 0.85;">
-                        Dampak ({{ form.dampak_sisa }}) × Frekuensi ({{ form.frekuensi_sisa }})
-                      </div>
-                      <div class="d-flex align-items-center gap-1.5 mb-2">
-                        <span :class="getScoreBadgeClass(calcLevelSisa)">
-                          {{ calcLevelSisa.toUpperCase() }}
-                        </span>
-                      </div>
-                      <div class="small text-center" style="font-size: 0.68rem; line-height: 1.3; opacity: 0.9;">
-                        Target Risiko Setelah Pengendalian
-                      </div>
+                      <template v-if="hasSkorSisa">
+                        <div class="score-val-big">
+                          {{ calcScoreSisa }}
+                        </div>
+                        <div class="small mb-2" style="font-size: 0.72rem; opacity: 0.85;">
+                          Dampak ({{ form.dampak_sisa }}) × Frekuensi ({{ form.frekuensi_sisa }})
+                        </div>
+                        <div class="d-flex align-items-center gap-1.5 mb-2">
+                          <span :class="getScoreBadgeClass(calcLevelSisa)">
+                            {{ calcLevelSisa.toUpperCase() }}
+                          </span>
+                        </div>
+                        <div class="small text-center" style="font-size: 0.68rem; line-height: 1.3; opacity: 0.9;">
+                          Target Risiko Setelah Pengendalian
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div class="score-val-big text-slate-400">—</div>
+                        <span class="badge-pill-empty mb-2">BELUM DINILAI</span>
+                        <div class="small text-center text-muted" style="font-size: 0.68rem; line-height: 1.3;">
+                          Pilih Dampak &amp; Probabilitas sisa jika sudah dievaluasi
+                        </div>
+                      </template>
                     </div>
                   </div>
                 </div>
@@ -873,8 +897,8 @@ const form = reactive({
   rekom_administrasi: '',
   rekom_retensi: '',
   rekom_transfer: '',
-  dampak_sisa: 2,
-  frekuensi_sisa: 2,
+  dampak_sisa: null,
+  frekuensi_sisa: null,
   risk_owner_nik: '',
   tgl_tinjauan: '',
   analisa_evaluasi: '',
@@ -892,8 +916,9 @@ const calcLevel = (score) => {
 const calcScoreAwal = computed(() => Number(form.dampak_awal || 0) * Number(form.frekuensi_awal || 0))
 const calcLevelAwal = computed(() => calcLevel(calcScoreAwal.value))
 
-const calcScoreSisa = computed(() => Number(form.dampak_sisa || 0) * Number(form.frekuensi_sisa || 0))
-const calcLevelSisa = computed(() => calcLevel(calcScoreSisa.value))
+const hasSkorSisa = computed(() => Boolean(form.dampak_sisa) && Boolean(form.frekuensi_sisa))
+const calcScoreSisa = computed(() => hasSkorSisa.value ? Number(form.dampak_sisa) * Number(form.frekuensi_sisa) : 0)
+const calcLevelSisa = computed(() => hasSkorSisa.value ? calcLevel(calcScoreSisa.value) : null)
 
 const scoreReduction = computed(() => calcScoreAwal.value - calcScoreSisa.value)
 const scoreReductionPercent = computed(() => {
@@ -1046,8 +1071,8 @@ const resetForm = () => {
   form.rekom_administrasi = ''
   form.rekom_retensi = ''
   form.rekom_transfer = ''
-  form.dampak_sisa = 2
-  form.frekuensi_sisa = 2
+  form.dampak_sisa = null
+  form.frekuensi_sisa = null
   form.risk_owner_nik = ''
   form.tgl_tinjauan = ''
   form.analisa_evaluasi = ''
@@ -1082,8 +1107,8 @@ const openModalEdit = (item) => {
   form.rekom_administrasi = item.rekom_administrasi || ''
   form.rekom_retensi = item.rekom_retensi || ''
   form.rekom_transfer = item.rekom_transfer || ''
-  form.dampak_sisa = item.dampak_sisa
-  form.frekuensi_sisa = item.frekuensi_sisa
+  form.dampak_sisa = item.dampak_sisa ?? null
+  form.frekuensi_sisa = item.frekuensi_sisa ?? null
   form.risk_owner_nik = item.risk_owner_nik || ''
   form.tgl_tinjauan = item.tgl_tinjauan ? item.tgl_tinjauan.substring(0, 10) : ''
   form.analisa_evaluasi = item.analisa_evaluasi || ''
@@ -1097,12 +1122,21 @@ const saveForm = async () => {
     alert('Silakan pilih Nama Unit / Ruang terlebih dahulu.')
     return
   }
+  if ((form.dampak_sisa && !form.frekuensi_sisa) || (!form.dampak_sisa && form.frekuensi_sisa)) {
+    alert('Jika mengisi Risiko Sisa, mohon lengkapi Dampak Sisa dan Probabilitas Sisa keduanya (atau kosongkan keduanya).')
+    return
+  }
   isSaving.value = true
   try {
+    const payload = {
+      ...form,
+      dampak_sisa: form.dampak_sisa || null,
+      frekuensi_sisa: form.frekuensi_sisa || null
+    }
     if (isEditMode.value) {
-      await manajemenRisikoService.update(editId.value, form)
+      await manajemenRisikoService.update(editId.value, payload)
     } else {
-      await manajemenRisikoService.create(form)
+      await manajemenRisikoService.create(payload)
     }
     if (bsModal) bsModal.hide()
     await fetchData()
@@ -1146,10 +1180,10 @@ const exportToExcel = () => {
     'Administratif': r.rekom_administrasi || '',
     'Retensi': r.rekom_retensi || '',
     'Transfer': r.rekom_transfer || '',
-    'D Sisa': r.dampak_sisa,
-    'F Sisa': r.frekuensi_sisa,
-    'R Sisa (Skor)': r.skor_sisa,
-    'Level Sisa': r.level_sisa.toUpperCase(),
+    'D Sisa': r.dampak_sisa ?? '',
+    'F Sisa': r.frekuensi_sisa ?? '',
+    'R Sisa (Skor)': r.skor_sisa ?? '',
+    'Level Sisa': r.level_sisa ? r.level_sisa.toUpperCase() : '',
     'Pemilik Risiko': r.risk_owner?.nama || '',
     'Tanggal Tinjauan': r.tgl_tinjauan ? r.tgl_tinjauan.substring(0, 10) : '',
     'Analisa dan Evaluasi': r.analisa_evaluasi || '',
@@ -1429,6 +1463,23 @@ onMounted(async () => {
   background: #f0f9ff;
   border-color: #bae6fd;
   color: #0369a1;
+}
+
+.score-card-empty {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  border-style: dashed;
+  color: #64748b;
+}
+
+.badge-pill-empty {
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  letter-spacing: 0.04em;
 }
 
 .score-val-big {

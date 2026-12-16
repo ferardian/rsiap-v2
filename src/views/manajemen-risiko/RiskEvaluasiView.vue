@@ -41,8 +41,11 @@
                 Awal: {{ item.level_awal.toUpperCase() }} ({{ item.skor_awal }})
               </span>
               <i class="fas fa-arrow-right text-muted small"></i>
-              <span class="badge" :class="getLevelBadgeClass(item.level_sisa)">
+              <span v-if="item.level_sisa" class="badge" :class="getLevelBadgeClass(item.level_sisa)">
                 Sisa: {{ item.level_sisa.toUpperCase() }} ({{ item.skor_sisa }})
+              </span>
+              <span v-else class="badge bg-light text-muted border">
+                Sisa: Belum Dinilai
               </span>
             </div>
             <span class="badge rounded-pill" :class="getStatusBadgeClass(item.status_treatment)">
