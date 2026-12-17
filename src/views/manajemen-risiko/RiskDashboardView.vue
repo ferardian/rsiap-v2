@@ -390,12 +390,107 @@
           </div>
         </div>
       </div>
+      <!-- Rekap Jumlah Risk Register per Unit Kerja -->
+      <div class="col-12 mt-3">
+        <div class="card card-clean shadow-sm border-0">
+          <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2.5">
+              <div class="icon-indicator">
+                <i class="fas fa-hospital-user"></i>
+              </div>
+              <div>
+                <h6 class="fw-bold text-slate-800 mb-0" style="font-size: 0.95rem;">Jumlah Risk Register per Unit Kerja</h6>
+                <small class="text-muted" style="font-size: 0.72rem;">Rekapitulasi penginputan daftar risiko tiap unit (klik baris untuk memfilter dashboard ke unit tersebut)</small>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <div class="input-group input-group-sm" style="width: 210px;">
+                <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                <input v-model="unitSearch" type="text" class="form-control border-start-0" placeholder="Cari nama unit..." />
+              </div>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1.5" style="font-size: 0.74rem; font-weight: 600;">
+                {{ stats.total_unit_terisi || 0 }} / {{ stats.total_unit_rs || 0 }} Unit Mengisi
+              </span>
+            </div>
+          </div>
+
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0" style="font-size: 0.84rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-3 text-center" style="width: 44px;">No</th>
+                    <th>Unit Kerja / Ruang</th>
+                    <th style="width: 210px;">Jumlah Risiko</th>
+                    <th class="text-center text-danger" style="width: 80px;">Ekstrem</th>
+                    <th class="text-center text-warning-emphasis" style="width: 80px;">Tinggi</th>
+                    <th class="text-center text-success" style="width: 80px;">Sedang</th>
+                    <th class="text-center text-info" style="width: 80px;">Rendah</th>
+                    <th class="text-center pe-3" style="width: 120px;">Sisa Belum Dinilai</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(u, idx) in filteredByUnit"
+                    :key="u.kd_departemen"
+                    style="cursor: pointer;"
+                    title="Klik untuk memfilter dashboard ke unit ini"
+                    @click="filterByUnitRow(u.kd_departemen)"
+                  >
+                    <td class="ps-3 text-center text-muted fw-semibold font-monospace">{{ idx + 1 }}</td>
+                    <td>
+                      <span class="fw-semibold text-slate-800">{{ u.nama_unit }}</span>
+                      <span class="badge bg-light text-muted border ms-2 font-monospace" style="font-size: 0.68rem;">{{ u.kd_departemen }}</span>
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold font-monospace text-primary" style="min-width: 26px;">{{ u.total }}</span>
+                        <div class="progress flex-grow-1" style="height: 7px; background-color: #e2e8f0;">
+                          <div
+                            class="progress-bar bg-primary rounded-pill"
+                            role="progressbar"
+                            :style="{ width: getUnitPercent(u.total) + '%' }"
+                          ></div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="text-center">
+                      <span v-if="u.ekstrem" class="badge bg-danger rounded-pill">{{ u.ekstrem }}</span>
+                      <span v-else class="text-muted">-</span>
+                    </td>
+                    <td class="text-center">
+                      <span v-if="u.tinggi" class="badge bg-warning text-dark rounded-pill">{{ u.tinggi }}</span>
+                      <span v-else class="text-muted">-</span>
+                    </td>
+                    <td class="text-center">
+                      <span v-if="u.sedang" class="badge bg-success rounded-pill">{{ u.sedang }}</span>
+                      <span v-else class="text-muted">-</span>
+                    </td>
+                    <td class="text-center">
+                      <span v-if="u.rendah" class="badge bg-info text-white rounded-pill">{{ u.rendah }}</span>
+                      <span v-else class="text-muted">-</span>
+                    </td>
+                    <td class="text-center pe-3">
+                      <span v-if="u.belum_sisa" class="badge bg-secondary-subtle text-secondary border rounded-pill">{{ u.belum_sisa }}</span>
+                      <span v-else class="badge bg-success-subtle text-success rounded-pill">Lengkap</span>
+                    </td>
+                  </tr>
+                  <tr v-if="!filteredByUnit.length">
+                    <td colspan="8" class="text-center py-4 text-muted small">Belum ada data unit yang mengisi pada filter ini.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import manajemenRisikoService from '../../services/manajemenRisikoService'
 
 const isLoading = ref(false)
@@ -403,7 +498,32 @@ const periodes = ref([])
 const departemens = ref([])
 const selectedPeriode = ref(null)
 const selectedUnit = ref('')
+const unitSearch = ref('')
 const stats = ref({})
+
+const filteredByUnit = computed(() => {
+  const list = stats.value.by_unit || []
+  const q = (unitSearch.value || '').trim().toLowerCase()
+  if (!q) return list
+  return list.filter(u =>
+    (u.nama_unit || '').toLowerCase().includes(q) ||
+    (u.kd_departemen || '').toLowerCase().includes(q)
+  )
+})
+
+const maxUnitTotal = computed(() => {
+  const list = stats.value.by_unit || []
+  return list.reduce((m, u) => Math.max(m, Number(u.total || 0)), 1)
+})
+
+const getUnitPercent = (total) => {
+  return Math.round((Number(total || 0) / maxUnitTotal.value) * 100)
+}
+
+const filterByUnitRow = (depId) => {
+  selectedUnit.value = selectedUnit.value === depId ? '' : depId
+  fetchDashboardData()
+}
 
 const getProbShort = (f) => {
   const map = { 1: 'Sgt Jarang', 2: 'Jarang', 3: 'Mungkin', 4: 'Sering', 5: 'Sgt Sering' }
