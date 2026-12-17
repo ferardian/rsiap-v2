@@ -238,7 +238,7 @@
                 </td>
                 <!-- Aksi -->
                 <td class="text-center">
-                  <div class="btn-group btn-group-sm">
+                  <div v-if="canManageItem(item)" class="btn-group btn-group-sm">
                     <button @click="openModalEdit(item)" class="btn btn-outline-primary" title="Edit Data">
                       <i class="fas fa-edit"></i>
                     </button>
@@ -246,6 +246,14 @@
                       <i class="fas fa-trash-alt"></i>
                     </button>
                   </div>
+                  <span
+                    v-else
+                    class="badge bg-light text-muted border fw-normal"
+                    style="font-size: 0.7rem;"
+                    title="Hanya dapat diedit atau dihapus oleh unit terkait"
+                  >
+                    <i class="fas fa-lock me-1"></i>Unit Lain
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -305,9 +313,16 @@
                   </div>
 
                   <div class="col-12 col-md-4">
-                    <label class="form-label-clean">
+                    <label class="form-label-clean w-100">
                       <span>Nama Unit / Ruang</span>
                       <span class="text-danger">*</span>
+                      <span
+                        v-if="isUnitLocked"
+                        class="badge bg-primary-subtle text-primary border border-primary-subtle ms-auto fw-semibold"
+                        style="font-size: 0.68rem;"
+                      >
+                        <i class="fas fa-lock me-1"></i>Sesuai Login
+                      </span>
                     </label>
                     <v-select
                       v-model="form.kd_departemen"
@@ -316,6 +331,8 @@
                       label="nama"
                       placeholder="Cari & pilih Unit Kerja..."
                       class="v-select-custom v-select-clean"
+                      :disabled="isUnitLocked"
+                      :clearable="!isUnitLocked"
                     >
                       <template #no-options>
                         <div class="text-muted small p-2 text-center">Unit tidak ditemukan</div>
@@ -855,6 +872,18 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { Modal } from 'bootstrap'
 import * as XLSX from 'xlsx'
 import manajemenRisikoService from '../../services/manajemenRisikoService'
+import { useAuthStore } from '../../stores/auth'
+
+const authStore = useAuthStore()
+const userDepId = computed(() => {
+  const d = (authStore.userDepartment || '').trim()
+  return d && d !== '-' ? d : ''
+})
+const isUnitLocked = computed(() => Boolean(userDepId.value))
+const canManageItem = (item) => {
+  if (!isUnitLocked.value) return true
+  return item.kd_departemen === userDepId.value
+}
 
 const isLoading = ref(false)
 const isSaving = ref(false)
@@ -1055,7 +1084,7 @@ const handleSearch = () => {
 }
 
 const resetForm = () => {
-  form.kd_departemen = ''
+  form.kd_departemen = userDepId.value || ''
   form.proses_kerja = ''
   form.sasaran = ''
   form.id_klasifikasi = ''
