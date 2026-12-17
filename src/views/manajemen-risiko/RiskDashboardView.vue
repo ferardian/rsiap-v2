@@ -441,7 +441,6 @@
                     <td class="ps-3 text-center text-muted fw-semibold font-monospace">{{ idx + 1 }}</td>
                     <td>
                       <span class="fw-semibold text-slate-800">{{ u.nama_unit }}</span>
-                      <span class="badge bg-light text-muted border ms-2 font-monospace" style="font-size: 0.68rem;">{{ u.kd_departemen }}</span>
                     </td>
                     <td>
                       <div class="d-flex align-items-center gap-2">
