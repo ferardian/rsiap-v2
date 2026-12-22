@@ -200,14 +200,14 @@
 
         <!-- Summary KPI Banner -->
         <div class="row g-3 mb-3">
-          <div :class="hasBeliInfo ? 'col-6 col-md-3' : 'col-6 col-md-4'">
+          <div :class="(hasBeliInfo || hasPpnInfo) ? 'col-6 col-md-3' : 'col-6 col-md-4'">
             <div class="kpi-card card border-0 shadow-sm rounded-4 p-3 border-start border-4 border-primary bg-white h-100">
               <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">Total Record / Item</span>
               <h4 class="fw-bold m-0 text-dark">{{ formatNumber(pagination.total) }}</h4>
               <small class="text-muted text-xs mt-1 d-block"><i class="fas fa-list me-1 text-primary"></i>Total Entri Terdaftar</small>
             </div>
           </div>
-          <div :class="hasBeliInfo ? 'col-6 col-md-3' : 'col-6 col-md-4'">
+          <div :class="(hasBeliInfo || hasPpnInfo) ? 'col-6 col-md-3' : 'col-6 col-md-4'">
             <div class="kpi-card card border-0 shadow-sm rounded-4 p-3 border-start border-4 border-success bg-white h-100">
               <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">Total Kuantitas (Qty)</span>
               <h4 class="fw-bold m-0 text-dark">{{ formatNumber(totalSummaryQty) }}</h4>
@@ -221,11 +221,27 @@
               <small class="text-muted text-xs mt-1 d-block"><i class="fas fa-tags me-1 text-warning"></i>Akumulasi Harga Modal</small>
             </div>
           </div>
-          <div :class="hasBeliInfo ? 'col-6 col-md-3' : 'col-12 col-md-4'">
-            <div class="kpi-card card border-0 shadow-sm rounded-4 p-3 border-start border-4 border-danger bg-white h-100">
-              <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">Total Nominal Transaksi</span>
+          <div class="col-6 col-md-3" v-if="hasPpnInfo">
+            <div class="kpi-card card border-0 shadow-sm rounded-4 p-3 border-start border-4 border-warning bg-white h-100">
+              <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">Total DPP &amp; PPN</span>
               <h4 class="fw-bold m-0 text-dark fs-5">{{ formatRupiah(totalSummaryNominal) }}</h4>
-              <small class="text-muted text-xs mt-1 d-block"><i class="fas fa-wallet me-1 text-danger"></i>Nilai Pengeluaran/Pendapatan</small>
+              <small class="text-muted text-xs mt-1 d-block">
+                <i class="fas fa-percent me-1 text-warning"></i>PPN: <strong class="text-dark">{{ formatRupiah(totalSummaryPpn) }}</strong>
+              </small>
+            </div>
+          </div>
+          <div :class="(hasBeliInfo || hasPpnInfo) ? 'col-6 col-md-3' : 'col-12 col-md-4'">
+            <div class="kpi-card card border-0 shadow-sm rounded-4 p-3 border-start border-4 border-danger bg-white h-100">
+              <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">
+                {{ hasPpnInfo ? 'Total Tagihan (Inc. PPN)' : 'Total Nominal Transaksi' }}
+              </span>
+              <h4 class="fw-bold m-0 text-dark fs-5">
+                {{ formatRupiah(hasPpnInfo ? totalSummaryTagihan : totalSummaryNominal) }}
+              </h4>
+              <small class="text-muted text-xs mt-1 d-block">
+                <i class="fas fa-wallet me-1 text-danger"></i>
+                {{ hasPpnInfo ? 'Sesuai Total Tagihan Faktur' : 'Nilai Pengeluaran/Pendapatan' }}
+              </small>
             </div>
           </div>
         </div>
@@ -317,7 +333,9 @@
                 <th class="text-center">Satuan</th>
                 <th v-if="items[0] && items[0].keterangan !== undefined">Keterangan</th>
                 <th class="text-end">Jumlah (Qty)</th>
-                <th class="text-end">Total Nominal (Rp)</th>
+                <th class="text-end">{{ hasPpnInfo ? 'DPP (Rp)' : 'Total Nominal (Rp)' }}</th>
+                <th class="text-end" v-if="items[0] && items[0].total_ppn !== undefined">PPN (Rp)</th>
+                <th class="text-end" v-if="items[0] && items[0].total_tagihan !== undefined">Total Tagihan (Rp)</th>
                 <th class="text-end" v-if="items[0] && items[0].total_beli !== undefined">Total HPP Beli (Rp)</th>
               </tr>
             </thead>
@@ -334,7 +352,9 @@
                   </span>
                 </td>
                 <td class="text-end fw-bold text-primary">{{ formatNumber(item.total_qty || item.jumlah) }}</td>
-                <td class="text-end fw-bold text-dark">{{ formatRupiah(item.total_nominal || item.total) }}</td>
+                <td class="text-end" :class="hasPpnInfo ? 'text-muted' : 'fw-bold text-dark'">{{ formatRupiah(item.total_nominal || item.total) }}</td>
+                <td class="text-end text-muted" v-if="item.total_ppn !== undefined">{{ formatRupiah(item.total_ppn) }}</td>
+                <td class="text-end fw-bold text-dark" v-if="item.total_tagihan !== undefined">{{ formatRupiah(item.total_tagihan) }}</td>
                 <td class="text-end text-muted" v-if="item.total_beli !== undefined">{{ formatRupiah(item.total_beli) }}</td>
               </tr>
             </tbody>
@@ -342,7 +362,9 @@
               <tr>
                 <td :colspan="(items[0] && items[0].keterangan !== undefined) ? 6 : 5" class="text-end text-uppercase">Total Subtotal Halaman Ini:</td>
                 <td class="text-end text-primary fs-6">{{ formatNumber(pageSummaryQty) }}</td>
-                <td class="text-end text-dark fs-6">{{ formatRupiah(pageSummaryNominal) }}</td>
+                <td class="text-end fs-6" :class="hasPpnInfo ? 'text-muted' : 'text-dark'">{{ formatRupiah(pageSummaryNominal) }}</td>
+                <td class="text-end text-muted fs-6" v-if="items[0] && items[0].total_ppn !== undefined">{{ formatRupiah(pageSummaryPpn) }}</td>
+                <td class="text-end text-dark fs-6" v-if="items[0] && items[0].total_tagihan !== undefined">{{ formatRupiah(pageSummaryTagihan) }}</td>
                 <td class="text-end text-muted fs-6" v-if="items[0] && items[0].total_beli !== undefined">{{ formatRupiah(pageSummaryBeli) }}</td>
               </tr>
             </tfoot>
@@ -508,6 +530,12 @@ export default {
     pageSummaryBeli() {
       return this.items.reduce((sum, item) => sum + (parseFloat(item.total_beli || 0)), 0)
     },
+    pageSummaryPpn() {
+      return this.items.reduce((sum, item) => sum + (parseFloat(item.total_ppn || 0)), 0)
+    },
+    pageSummaryTagihan() {
+      return this.items.reduce((sum, item) => sum + (parseFloat(item.total_tagihan || 0)), 0)
+    },
     totalSummaryQty() {
       return (this.summary && this.summary.total_qty !== undefined && this.summary.total_qty !== null && this.summary.total_qty > 0) 
         ? this.summary.total_qty 
@@ -522,6 +550,19 @@ export default {
       return (this.summary && this.summary.total_beli !== undefined && this.summary.total_beli !== null && this.summary.total_beli > 0) 
         ? this.summary.total_beli 
         : this.pageSummaryBeli
+    },
+    totalSummaryPpn() {
+      return (this.summary && this.summary.total_ppn !== undefined && this.summary.total_ppn !== null)
+        ? this.summary.total_ppn
+        : this.pageSummaryPpn
+    },
+    totalSummaryTagihan() {
+      return (this.summary && this.summary.total_tagihan !== undefined && this.summary.total_tagihan !== null)
+        ? this.summary.total_tagihan
+        : this.pageSummaryTagihan
+    },
+    hasPpnInfo() {
+      return this.activeTab === 'penerimaan'
     },
     hasBeliInfo() {
       return (
@@ -747,7 +788,13 @@ export default {
               row['Keterangan'] = item.keterangan || '-'
             }
             row['Jumlah (Qty)'] = parseFloat(item.total_qty || item.jumlah || 0)
-            row['Total Nominal (Rp)'] = parseFloat(item.total_nominal || item.total || 0)
+            if (item.total_ppn !== undefined) {
+              row['DPP / Sebelum PPN (Rp)'] = Math.round(parseFloat(item.total_nominal || 0))
+              row['PPN (Rp)'] = Math.round(parseFloat(item.total_ppn || 0))
+              row['Total Tagihan Inc. PPN (Rp)'] = Math.round(parseFloat(item.total_tagihan || 0))
+            } else {
+              row['Total Nominal (Rp)'] = parseFloat(item.total_nominal || item.total || 0)
+            }
             if (item.total_beli !== undefined) {
               row['Total HPP Beli (Rp)'] = parseFloat(item.total_beli || 0)
             }
@@ -761,7 +808,8 @@ export default {
         XLSX.utils.book_append_sheet(wb, ws, sheetName)
 
         const layananSuffix = this.filters.status_lanjut !== 'all' ? `_${this.filters.status_lanjut}` : ''
-        const fileName = `Ringkasan_${this.activeTab}${layananSuffix}_${this.filters.tgl_awal}_sd_${this.filters.tgl_akhir}.xlsx`
+        const dateModeSuffix = this.activeTab === 'penerimaan' ? `_${this.filters.date_mode}` : ''
+        const fileName = `Ringkasan_${this.activeTab}${dateModeSuffix}${layananSuffix}_${this.filters.tgl_awal}_sd_${this.filters.tgl_akhir}.xlsx`
         XLSX.writeFile(wb, fileName)
       } catch (err) {
         console.error('Error export excel:', err)
