@@ -165,6 +165,13 @@
               </select>
             </div>
             <div class="col-6 col-md-3 col-lg-2" v-if="activeTab === 'penerimaan'">
+              <label class="form-label text-muted small fw-bold mb-1">Dasar Tanggal</label>
+              <select class="form-select form-select-sm rounded-3 shadow-none" v-model="filters.date_mode" @change="fetchCurrentTabData(1)">
+                <option value="tgl_pesan">Tgl. Datang / Terima</option>
+                <option value="tgl_faktur">Tgl. Faktur Supplier</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2" v-if="activeTab === 'penerimaan'">
               <label class="form-label text-muted small fw-bold mb-1">Supplier (PBF)</label>
               <select class="form-select form-select-sm rounded-3 shadow-none" v-model="filters.kode_suplier" @change="fetchCurrentTabData">
                 <option value="all">Semua Supplier</option>
@@ -447,6 +454,7 @@ export default {
       filters: {
         tgl_awal: `${yyyy}-${mm}-01`,
         tgl_akhir: `${yyyy}-${mm}-${dd}`,
+        date_mode: 'tgl_pesan',
         kd_bangsal: 'all',
         status_lanjut: 'all',
         kd_pj: 'all',
@@ -590,6 +598,7 @@ export default {
         const params = {
           tgl_awal: this.filters.tgl_awal,
           tgl_akhir: this.filters.tgl_akhir,
+          date_mode: this.filters.date_mode,
           kd_bangsal: this.filters.kd_bangsal,
           status_lanjut: this.filters.status_lanjut,
           kd_pj: this.filters.kd_pj,
@@ -633,6 +642,7 @@ export default {
       this.filters = {
         tgl_awal: `${yyyy}-${mm}-01`,
         tgl_akhir: `${yyyy}-${mm}-${dd}`,
+        date_mode: 'tgl_pesan',
         kd_bangsal: 'all',
         status_lanjut: 'all',
         kd_pj: 'all',
@@ -691,6 +701,7 @@ export default {
         const params = {
           tgl_awal: this.filters.tgl_awal,
           tgl_akhir: this.filters.tgl_akhir,
+          date_mode: this.filters.date_mode,
           kd_bangsal: this.filters.kd_bangsal,
           status_lanjut: this.filters.status_lanjut,
           kd_pj: this.filters.kd_pj,
