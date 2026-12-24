@@ -471,13 +471,27 @@
                 <thead class="table-light">
                   <tr>
                     <th class="ps-3 text-center" style="width: 44px;">No</th>
-                    <th>Unit Kerja / Ruang</th>
-                    <th style="width: 210px;">Jumlah Risiko</th>
-                    <th class="text-center text-danger" style="width: 80px;">Ekstrem</th>
-                    <th class="text-center text-warning-emphasis" style="width: 80px;">Tinggi</th>
-                    <th class="text-center text-success" style="width: 80px;">Sedang</th>
-                    <th class="text-center text-info" style="width: 80px;">Rendah</th>
-                    <th class="text-center pe-3" style="width: 120px;">Sisa Belum Dinilai</th>
+                    <th class="sortable-th" @click="toggleUnitSort('nama_unit')">
+                      Unit Kerja / Ruang <i class="fas ms-1" :class="getUnitSortIcon('nama_unit')"></i>
+                    </th>
+                    <th class="sortable-th text-nowrap" style="width: 215px;" @click="toggleUnitSort('total')">
+                      Jumlah Risiko <i class="fas ms-1" :class="getUnitSortIcon('total')"></i>
+                    </th>
+                    <th class="text-center text-danger sortable-th text-nowrap" style="width: 86px;" @click="toggleUnitSort('ekstrem')">
+                      Ekstrem <i class="fas ms-1" :class="getUnitSortIcon('ekstrem')"></i>
+                    </th>
+                    <th class="text-center text-warning-emphasis sortable-th text-nowrap" style="width: 80px;" @click="toggleUnitSort('tinggi')">
+                      Tinggi <i class="fas ms-1" :class="getUnitSortIcon('tinggi')"></i>
+                    </th>
+                    <th class="text-center text-success sortable-th text-nowrap" style="width: 82px;" @click="toggleUnitSort('sedang')">
+                      Sedang <i class="fas ms-1" :class="getUnitSortIcon('sedang')"></i>
+                    </th>
+                    <th class="text-center text-info sortable-th text-nowrap" style="width: 82px;" @click="toggleUnitSort('rendah')">
+                      Rendah <i class="fas ms-1" :class="getUnitSortIcon('rendah')"></i>
+                    </th>
+                    <th class="text-center pe-3 sortable-th text-nowrap" style="width: 138px;" @click="toggleUnitSort('belum_sisa')">
+                      Sisa Belum Dinilai <i class="fas ms-1" :class="getUnitSortIcon('belum_sisa')"></i>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -851,14 +865,40 @@ const applyUnitFilterFromModal = () => {
   fetchDashboardData()
 }
 
+// Sorting Jumlah Risk Register per Unit Kerja
+const unitSort = reactive({ key: 'total', dir: 'desc' })
+
+const toggleUnitSort = (key) => {
+  if (unitSort.key === key) {
+    unitSort.dir = unitSort.dir === 'desc' ? 'asc' : 'desc'
+  } else {
+    unitSort.key = key
+    unitSort.dir = key === 'nama_unit' ? 'asc' : 'desc'
+  }
+}
+
+const getUnitSortIcon = (key) => {
+  if (unitSort.key !== key) return 'fa-sort opacity-50'
+  return unitSort.dir === 'asc' ? 'fa-sort-up text-primary' : 'fa-sort-down text-primary'
+}
+
 const filteredByUnit = computed(() => {
-  const list = stats.value.by_unit || []
   const q = (unitSearch.value || '').trim().toLowerCase()
-  if (!q) return list
-  return list.filter(u =>
-    (u.nama_unit || '').toLowerCase().includes(q) ||
-    (u.kd_departemen || '').toLowerCase().includes(q)
-  )
+  const base = (stats.value.by_unit || []).filter(u => {
+    if (!q) return true
+    return (u.nama_unit || '').toLowerCase().includes(q) ||
+      (u.kd_departemen || '').toLowerCase().includes(q)
+  })
+  const { key, dir } = unitSort
+  const mul = dir === 'asc' ? 1 : -1
+  return [...base].sort((a, b) => {
+    if (key === 'nama_unit') {
+      return String(a.nama_unit || '').localeCompare(String(b.nama_unit || '')) * mul
+    }
+    const diff = (Number(a[key] || 0) - Number(b[key] || 0)) * mul
+    if (diff !== 0) return diff
+    return (Number(b.total || 0) - Number(a.total || 0)) || String(a.nama_unit || '').localeCompare(String(b.nama_unit || ''))
+  })
 })
 
 const maxUnitTotal = computed(() => {
