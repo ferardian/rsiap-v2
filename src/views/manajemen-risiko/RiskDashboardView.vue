@@ -11,7 +11,7 @@
         </p>
       </div>
 
-      <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="header-controls d-flex align-items-center gap-2 flex-wrap">
         <!-- Filter Periode -->
         <select v-model="selectedPeriode" @change="fetchDashboardData" class="form-select form-select-sm header-select shadow-none border-slate-200">
           <option v-if="!periodes.length" value="">Memuat periode...</option>
@@ -20,26 +20,28 @@
           </option>
         </select>
 
-        <!-- Filter Unit -->
-        <v-select
-          v-model="selectedUnit"
-          :options="departemens"
-          :reduce="u => u.dep_id"
-          label="nama"
-          placeholder="Semua Unit Kerja"
-          class="v-select-custom header-v-select"
-          @update:modelValue="fetchDashboardData"
-        >
-          <template #no-options>
-            <div class="text-muted small p-2 text-center">Unit tidak ditemukan</div>
-          </template>
-        </v-select>
+        <!-- Filter Unit + Refresh -->
+        <div class="header-unit-group d-flex align-items-center gap-2">
+          <v-select
+            v-model="selectedUnit"
+            :options="departemens"
+            :reduce="u => u.dep_id"
+            label="nama"
+            placeholder="Semua Unit Kerja"
+            class="v-select-custom header-v-select"
+            @update:modelValue="fetchDashboardData"
+          >
+            <template #no-options>
+              <div class="text-muted small p-2 text-center">Unit tidak ditemukan</div>
+            </template>
+          </v-select>
 
-        <button @click="reloadData" class="btn btn-sm btn-light border shadow-none" title="Refresh">
-          <i class="fas fa-sync-alt text-secondary" :class="{ 'fa-spin': isLoading }"></i>
-        </button>
+          <button @click="reloadData" class="btn btn-sm btn-light border shadow-none header-refresh-btn" title="Refresh">
+            <i class="fas fa-sync-alt text-secondary" :class="{ 'fa-spin': isLoading }"></i>
+          </button>
+        </div>
 
-        <router-link to="/manajemen-risiko/register" class="btn btn-sm btn-primary rounded-3 shadow-none d-flex align-items-center gap-1.5">
+        <router-link to="/manajemen-risiko/register" class="btn btn-sm btn-primary rounded-3 shadow-none d-flex align-items-center justify-content-center gap-1.5 header-cta-btn">
           <i class="fas fa-clipboard-list"></i>
           <span>Buka Risk Register</span>
         </router-link>
@@ -47,10 +49,10 @@
     </div>
 
     <!-- Summary KPI Stat Cards -->
-    <div class="row g-2.5 mb-3">
+    <div class="row g-2 g-md-3 mb-3">
       <!-- Total Risiko -->
       <div class="col-6 col-md-3">
-        <div class="stat-card">
+        <div class="stat-card h-100">
           <div class="stat-icon bg-blue-light text-blue-600">
             <i class="fas fa-shield-virus"></i>
           </div>
@@ -64,15 +66,15 @@
 
       <!-- Risiko Ekstrem (Merah) -->
       <div class="col-6 col-md-3">
-        <div class="stat-card border-danger-subtle">
+        <div class="stat-card h-100 border-danger-subtle">
           <div class="stat-icon bg-red-light text-red-600">
             <i class="fas fa-radiation"></i>
           </div>
           <div class="stat-info">
             <span class="stat-label">Risiko Ekstrem (Merah)</span>
-            <div class="d-flex align-items-baseline gap-2">
+            <div class="d-flex align-items-baseline gap-1.5 flex-wrap">
               <span class="stat-value text-danger">{{ stats.level_awal_counts?.ekstrem || 0 }}</span>
-              <span v-if="stats.level_sisa_counts" class="badge bg-emerald-light text-emerald-600 rounded-pill small">
+              <span v-if="stats.level_sisa_counts" class="badge bg-emerald-light text-emerald-600 rounded-pill stat-sisa-badge">
                 Sisa: {{ stats.level_sisa_counts?.ekstrem || 0 }}
               </span>
             </div>
@@ -83,15 +85,15 @@
 
       <!-- Risiko Tinggi (Kuning) -->
       <div class="col-6 col-md-3">
-        <div class="stat-card">
+        <div class="stat-card h-100">
           <div class="stat-icon bg-amber-light text-amber-600">
             <i class="fas fa-triangle-exclamation"></i>
           </div>
           <div class="stat-info">
             <span class="stat-label">Risiko Tinggi (Kuning)</span>
-            <div class="d-flex align-items-baseline gap-2">
+            <div class="d-flex align-items-baseline gap-1.5 flex-wrap">
               <span class="stat-value text-amber-600">{{ stats.level_awal_counts?.tinggi || 0 }}</span>
-              <span v-if="stats.level_sisa_counts" class="badge bg-emerald-light text-emerald-600 rounded-pill small">
+              <span v-if="stats.level_sisa_counts" class="badge bg-emerald-light text-emerald-600 rounded-pill stat-sisa-badge">
                 Sisa: {{ stats.level_sisa_counts?.tinggi || 0 }}
               </span>
             </div>
@@ -102,17 +104,17 @@
 
       <!-- Status Treatment Monitoring -->
       <div class="col-6 col-md-3">
-        <div class="stat-card">
+        <div class="stat-card h-100">
           <div class="stat-icon bg-emerald-light text-emerald-600">
             <i class="fas fa-circle-check"></i>
           </div>
           <div class="stat-info">
             <span class="stat-label">Status Penanganan</span>
-            <div class="d-flex align-items-center gap-2 mt-1">
-              <span class="badge bg-primary-subtle text-primary border px-2 py-0.5" title="Sedang Diproses">
+            <div class="d-flex align-items-center gap-1.5 flex-wrap mt-1">
+              <span class="badge bg-primary-subtle text-primary border px-2 py-0.5 stat-status-badge" title="Sedang Diproses">
                 Progress: {{ stats.status_counts?.in_progress || 0 }}
               </span>
-              <span class="badge bg-success-subtle text-success border px-2 py-0.5" title="Selesai / Terkendali">
+              <span class="badge bg-success-subtle text-success border px-2 py-0.5 stat-status-badge" title="Selesai / Terkendali">
                 Closed: {{ stats.status_counts?.closed || 0 }}
               </span>
             </div>
@@ -1105,6 +1107,14 @@ onMounted(async () => {
   align-items: center;
   gap: 14px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.stat-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .stat-icon {
@@ -1124,6 +1134,7 @@ onMounted(async () => {
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.02em;
+  line-height: 1.3;
 }
 
 .stat-value {
@@ -1134,6 +1145,18 @@ onMounted(async () => {
 
 .stat-sub {
   font-size: 0.72rem;
+  display: block;
+}
+
+.stat-sisa-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+.stat-status-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
 /* Color Tokens */
@@ -1425,5 +1448,112 @@ onMounted(async () => {
   background-color: #f8fafc;
   border-top: 1px solid #e2e8f0;
   flex-shrink: 0;
+}
+
+/* Mobile Responsive Polish */
+@media (max-width: 767.98px) {
+  .page-title {
+    font-size: 1.12rem;
+  }
+
+  .header-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .header-select {
+    width: 100%;
+    min-width: 0;
+    font-size: 0.82rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+
+  .header-unit-group {
+    width: 100%;
+  }
+
+  .header-v-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .header-refresh-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .header-cta-btn {
+    width: 100%;
+    padding: 0.45rem 0.75rem;
+  }
+
+  .stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .stat-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+  }
+
+  .stat-info {
+    width: 100%;
+  }
+
+  .stat-label {
+    font-size: 0.67rem;
+    margin-bottom: 2px;
+  }
+
+  .stat-value {
+    font-size: 1.3rem;
+  }
+
+  .stat-sub {
+    font-size: 0.68rem;
+    margin-top: 2px;
+  }
+
+  .stat-sisa-badge,
+  .stat-status-badge {
+    font-size: 0.66rem;
+    padding: 2px 6px !important;
+  }
+
+  .matrix-grid-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .matrix-y-axis {
+    display: none;
+  }
+
+  .matrix-table th,
+  .matrix-table td {
+    padding: 4px 2px;
+  }
+
+  .matrix-cell {
+    height: 42px;
+    min-width: 44px;
+  }
+
+  .unit-modal-backdrop {
+    padding: 10px;
+  }
 }
 </style>
