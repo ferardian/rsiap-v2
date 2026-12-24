@@ -25,6 +25,9 @@ export const satuSehatService = {
   batchSyncNonBabies(data) {
     return api.post('/satusehat/patient/nik/batch-sync', data, { timeout: 180000 })
   },
+  quickGenerateIhs(data) {
+    return api.post('/satusehat/patient/quick-generate', data, { timeout: 60000 })
+  },
   deletePatientMapping(noRkmMedis) {
     return api.delete(`/satusehat/patient/mapped/${encodeURIComponent(noRkmMedis)}`)
   },

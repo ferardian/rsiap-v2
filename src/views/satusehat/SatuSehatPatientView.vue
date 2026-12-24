@@ -464,28 +464,44 @@
       <div class="card border-0 shadow-sm mb-3">
         <div class="card-body py-3">
           <div class="row g-2 align-items-end">
-            <div class="col-md-7">
-              <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Cari Pasien (Nama / No RM / NIK)</label>
+            <div class="col-6 col-md-2">
+              <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Tgl Kunjungan Mulai</label>
+              <input type="date" class="form-control form-control-sm" v-model="filters.tglAwal" @change="fetchUnsynced(true)">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Tgl Kunjungan Akhir</label>
+              <input type="date" class="form-control form-control-sm" v-model="filters.tglAkhir" @change="fetchUnsynced(true)">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Status NIK</label>
+              <select class="form-select form-select-sm" v-model="filters.status_nik" @change="fetchUnsynced(true)">
+                <option value="">Semua Status NIK</option>
+                <option value="valid16">NIK 16 Digit (Siap Batch)</option>
+                <option value="invalid">NIK Kosong / Tidak Valid</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Cari Pasien (Nama / RM / NIK)</label>
               <input
                 type="text"
                 class="form-control form-control-sm"
                 v-model="filters.keyword"
-                placeholder="Masukkan kata kunci..."
+                placeholder="Nama, No. RM, atau NIK..."
                 @keyup.enter="fetchUnsynced(true)"
               >
             </div>
-            <div class="col-md-5 d-flex gap-2">
+            <div class="col-12 col-md-3 d-flex gap-1.5">
               <button class="btn btn-sm btn-primary flex-fill" @click="fetchUnsynced(true)">
-                <i class="fas fa-search me-1"></i> Cari Pasien
+                <i class="fas fa-search me-1"></i> Filter
               </button>
               <button
                 class="btn btn-sm btn-success flex-fill text-nowrap"
                 :disabled="batchRunning"
                 @click="runBatchSyncNonBabies"
-                title="Cari / generate IHS otomatis untuk pasien NIK valid (maks. 25 pasien per klik)"
+                title="Cari / generate IHS otomatis untuk pasien NIK 16 digit valid sesuai filter (maks. 25 pasien per klik)"
               >
                 <span v-if="batchRunning" class="spinner-border spinner-border-sm me-1"></span>
-                <i v-else class="fas fa-bolt me-1"></i> Auto-Sync Batch NIK
+                <i v-else class="fas fa-bolt me-1"></i> Auto-Sync Batch
               </button>
             </div>
           </div>
@@ -522,6 +538,7 @@
                 <tr v-for="(item, index) in items" :key="index" v-else>
                   <td class="ps-3">
                     <span class="badge bg-light text-primary border fw-bold">{{ item.no_rkm_medis }}</span>
+                    <div v-if="item.last_tgl_registrasi" class="text-xs text-muted mt-1">{{ item.last_tgl_registrasi }}</div>
                   </td>
                   <td>
                     <span class="fw-bold text-dark d-block mb-0.5 text-uppercase">{{ item.nm_pasien }}</span>
@@ -1100,7 +1117,12 @@ export default {
 
       // Tab 3: Unsynced
       items: [],
-      filters: { keyword: '' },
+      filters: {
+        tglAwal: firstDayOfMonthStr(),
+        tglAkhir: todayStr(),
+        status_nik: 'valid16',
+        keyword: ''
+      },
       pagination: { current_page: 1, last_page: 1, total: 0, from: 0, to: 0 },
 
       modal: null,
@@ -1188,6 +1210,23 @@ export default {
     this.babyModal = new Modal(document.getElementById('registerBabyModal'))
     this.batchModal = new Modal(document.getElementById('batchResultModal'))
     this.loadProvinces()
+
+    const qTab = this.$route?.query?.tab
+    const qKey = this.$route?.query?.keyword
+    if (qTab && ['babies', 'mapped', 'unsynced'].includes(qTab)) {
+      this.activeTab = qTab
+    }
+    if (qKey) {
+      if (this.activeTab === 'babies') this.babyFilters.keyword = String(qKey)
+      else if (this.activeTab === 'mapped') this.mappedFilters.keyword = String(qKey)
+      else {
+        this.filters.keyword = String(qKey)
+        this.filters.tglAwal = ''
+        this.filters.tglAkhir = ''
+        this.filters.status_nik = ''
+      }
+    }
+
     this.refreshAll()
   },
   methods: {
@@ -1315,6 +1354,9 @@ export default {
       this.loading = true
       try {
         const res = await satuSehatService.getUnsyncedPatients({
+          tglAwal: this.filters.tglAwal || undefined,
+          tglAkhir: this.filters.tglAkhir || undefined,
+          status_nik: this.filters.status_nik || undefined,
           keyword: this.filters.keyword,
           page: this.pagination.current_page
         })
@@ -1381,10 +1423,13 @@ export default {
       }
     },
     async runBatchSyncNonBabies() {
+      const periodeLabel = this.filters.tglAwal && this.filters.tglAkhir
+        ? `periode <strong>${this.filters.tglAwal} s/d ${this.filters.tglAkhir}</strong>`
+        : 'semua periode'
       const confirm = await Swal.fire({
         icon: 'question',
         title: 'Jalankan Auto-Sync Batch Pasien NIK?',
-        html: `Sistem akan memproses maksimal <strong>25 pasien</strong> dari daftar Unsynced yang memiliki NIK valid 16 digit.<br><small class="text-muted">Sistem akan cek dulu IHS eksisting di SATUSEHAT sebelum membuat baru (wajib kelurahan cocok persis).</small>`,
+        html: `Sistem akan memproses maksimal <strong>25 pasien</strong> (${periodeLabel}) yang memiliki <strong>NIK 16 digit valid</strong>.<br><small class="text-muted">Pasien dengan NIK kosong/tidak valid otomatis diabaikan. Sistem cek IHS eksisting dulu sebelum membuat baru (wajib kelurahan cocok persis).</small>`,
         showCancelButton: true,
         confirmButtonText: 'Ya, Jalankan Batch',
         cancelButtonText: 'Batal'
@@ -1393,7 +1438,12 @@ export default {
 
       this.batchRunning = true
       try {
-        const res = await satuSehatService.batchSyncNonBabies({ limit: 25 })
+        const res = await satuSehatService.batchSyncNonBabies({
+          tglAwal: this.filters.tglAwal || undefined,
+          tglAkhir: this.filters.tglAkhir || undefined,
+          keyword: this.filters.keyword || undefined,
+          limit: 25
+        })
         if (res.data?.success) {
           this.batchResult = {
             title: 'Hasil Auto-Sync Batch Pasien Non-Bayi (NIK)',
