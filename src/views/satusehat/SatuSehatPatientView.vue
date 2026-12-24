@@ -135,19 +135,28 @@
                 <option value="sudah">Sudah Punya IHS</option>
               </select>
             </div>
-            <div class="col-6 col-md-4">
+            <div class="col-6 col-md-3">
               <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Cari Bayi / Ibu / RM / IHS</label>
               <input
                 type="text"
                 class="form-control form-control-sm"
                 v-model="babyFilters.keyword"
-                placeholder="Nama bayi, RM, nama ibu, NIK ibu..."
+                placeholder="Nama bayi, RM, nama ibu..."
                 @keyup.enter="fetchBabies(true)"
               >
             </div>
-            <div class="col-12 col-md-2">
-              <button class="btn btn-sm btn-primary w-100" @click="fetchBabies(true)">
+            <div class="col-12 col-md-3 d-flex gap-1.5">
+              <button class="btn btn-sm btn-primary flex-fill" @click="fetchBabies(true)">
                 <i class="fas fa-search me-1"></i> Filter
+              </button>
+              <button
+                class="btn btn-sm btn-success flex-fill text-nowrap"
+                :disabled="batchRunning"
+                @click="runBatchSyncBabies"
+                title="Generate / tautkan IHS + RelatedPerson otomatis (maks. 25 bayi per klik, skip otomatis kembar & kelurahan tidak cocok)"
+              >
+                <span v-if="batchRunning" class="spinner-border spinner-border-sm me-1"></span>
+                <i v-else class="fas fa-bolt me-1"></i> Auto-Sync Batch
               </button>
             </div>
           </div>
@@ -455,7 +464,7 @@
       <div class="card border-0 shadow-sm mb-3">
         <div class="card-body py-3">
           <div class="row g-2 align-items-end">
-            <div class="col-md-9">
+            <div class="col-md-7">
               <label class="form-label text-xs fw-bold text-uppercase text-muted mb-1">Cari Pasien (Nama / No RM / NIK)</label>
               <input
                 type="text"
@@ -465,9 +474,18 @@
                 @keyup.enter="fetchUnsynced(true)"
               >
             </div>
-            <div class="col-md-3">
-              <button class="btn btn-sm btn-primary w-100" @click="fetchUnsynced(true)">
+            <div class="col-md-5 d-flex gap-2">
+              <button class="btn btn-sm btn-primary flex-fill" @click="fetchUnsynced(true)">
                 <i class="fas fa-search me-1"></i> Cari Pasien
+              </button>
+              <button
+                class="btn btn-sm btn-success flex-fill text-nowrap"
+                :disabled="batchRunning"
+                @click="runBatchSyncNonBabies"
+                title="Cari / generate IHS otomatis untuk pasien NIK valid (maks. 25 pasien per klik)"
+              >
+                <span v-if="batchRunning" class="spinner-border spinner-border-sm me-1"></span>
+                <i v-else class="fas fa-bolt me-1"></i> Auto-Sync Batch NIK
               </button>
             </div>
           </div>
@@ -560,6 +578,86 @@
                 </li>
               </ul>
             </nav>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: HASIL BATCH AUTO-SYNC ==================== -->
+    <div class="modal fade" id="batchResultModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg">
+          <div class="modal-header bg-dark text-white">
+            <h5 class="modal-title fw-bold">
+              <i class="fas fa-bolt text-warning me-2"></i>{{ batchResult.title }}
+            </h5>
+            <button type="button" class="btn-close btn-close-white" @click="closeBatchModal"></button>
+          </div>
+          <div class="modal-body p-3 bg-light">
+            <div class="row g-2 mb-3 text-center">
+              <div class="col-3">
+                <div class="bg-white rounded border p-2">
+                  <div class="text-xs text-muted fw-bold">DIBUAT</div>
+                  <div class="fs-5 fw-bold text-success">{{ batchResult.summary.created }}</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="bg-white rounded border p-2">
+                  <div class="text-xs text-muted fw-bold">DITAUTKAN</div>
+                  <div class="fs-5 fw-bold text-primary">{{ batchResult.summary.linked }}</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="bg-white rounded border p-2">
+                  <div class="text-xs text-muted fw-bold">DILEWATI</div>
+                  <div class="fs-5 fw-bold text-warning-emphasis">{{ batchResult.summary.skipped }}</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="bg-white rounded border p-2">
+                  <div class="text-xs text-muted fw-bold">GAGAL</div>
+                  <div class="fs-5 fw-bold text-danger">{{ batchResult.summary.failed }}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive bg-white rounded border">
+              <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.8rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-2">No. RM</th>
+                    <th>Nama Pasien</th>
+                    <th>Status</th>
+                    <th>IHS / Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="!batchResult.details.length">
+                    <td colspan="4" class="text-center py-4 text-muted">Tidak ada data yang perlu diproses pada periode ini.</td>
+                  </tr>
+                  <tr v-for="(d, idx) in batchResult.details" :key="idx">
+                    <td class="ps-2 font-monospace fw-bold text-primary">{{ d.no_rkm_medis }}</td>
+                    <td class="fw-semibold">{{ d.nm_pasien }}</td>
+                    <td>
+                      <span v-if="d.status === 'created'" class="badge bg-success">Dibuat</span>
+                      <span v-else-if="d.status === 'linked'" class="badge bg-primary">Ditautkan</span>
+                      <span v-else-if="d.status === 'skipped'" class="badge bg-warning text-dark">Dilewati</span>
+                      <span v-else class="badge bg-danger">Gagal</span>
+                    </td>
+                    <td>
+                      <div v-if="d.ihs_number">
+                        <span class="badge bg-success-subtle text-success border font-monospace me-1">{{ d.ihs_number }}</span>
+                        <span v-if="d.related_person_id" class="badge bg-info-subtle text-info border" style="font-size: 0.68rem;">RelatedPerson OK</span>
+                      </div>
+                      <div class="text-muted" style="font-size: 0.75rem;">{{ d.reason }}</div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer bg-white border-top">
+            <button type="button" class="btn btn-sm btn-primary px-4" @click="closeBatchModal">Tutup</button>
           </div>
         </div>
       </div>
@@ -963,6 +1061,13 @@ export default {
       isAutoFilling: false,
       isBabyAutoFilling: false,
       syncingRawat: '',
+      batchRunning: false,
+      batchModal: null,
+      batchResult: {
+        title: 'Hasil Auto-Sync Batch',
+        summary: { processed: 0, created: 0, linked: 0, skipped: 0, failed: 0 },
+        details: []
+      },
 
       summary: {
         total_mapped: 0,
@@ -1081,6 +1186,7 @@ export default {
   mounted() {
     this.modal = new Modal(document.getElementById('registerPatientModal'))
     this.babyModal = new Modal(document.getElementById('registerBabyModal'))
+    this.batchModal = new Modal(document.getElementById('batchResultModal'))
     this.loadProvinces()
     this.refreshAll()
   },
@@ -1233,6 +1339,76 @@ export default {
       if (p >= 1 && p <= this.pagination.last_page && p !== this.pagination.current_page) {
         this.pagination.current_page = p
         this.fetchUnsynced()
+      }
+    },
+
+    closeBatchModal() {
+      this.batchModal.hide()
+    },
+    async runBatchSyncBabies() {
+      const confirm = await Swal.fire({
+        icon: 'question',
+        title: 'Jalankan Auto-Sync Batch Bayi?',
+        html: `Sistem akan memproses maksimal <strong>25 bayi</strong> (periode ${this.babyFilters.tglAwal} s/d ${this.babyFilters.tglAkhir}) yang belum punya IHS.<br><small class="text-muted">Aturan aman: wajib punya NIK Ibu (ranap_gabung), otomatis skip bayi kembar &amp; kelurahan yang tidak cocok persis.</small>`,
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Jalankan Batch',
+        cancelButtonText: 'Batal'
+      })
+      if (!confirm.isConfirmed) return
+
+      this.batchRunning = true
+      try {
+        const res = await satuSehatService.batchSyncBabies({
+          tglAwal: this.babyFilters.tglAwal,
+          tglAkhir: this.babyFilters.tglAkhir,
+          limit: 25
+        })
+        if (res.data?.success) {
+          this.batchResult = {
+            title: 'Hasil Auto-Sync Batch Pasien Bayi (NIK Ibu + RelatedPerson)',
+            summary: res.data.data?.summary || { processed: 0, created: 0, linked: 0, skipped: 0, failed: 0 },
+            details: res.data.data?.details || []
+          }
+          await this.refreshAll()
+          this.batchModal.show()
+        } else {
+          Swal.fire('Gagal', res.data?.message || 'Batch gagal dijalankan', 'error')
+        }
+      } catch (err) {
+        Swal.fire('Error', err.response?.data?.message || err.message, 'error')
+      } finally {
+        this.batchRunning = false
+      }
+    },
+    async runBatchSyncNonBabies() {
+      const confirm = await Swal.fire({
+        icon: 'question',
+        title: 'Jalankan Auto-Sync Batch Pasien NIK?',
+        html: `Sistem akan memproses maksimal <strong>25 pasien</strong> dari daftar Unsynced yang memiliki NIK valid 16 digit.<br><small class="text-muted">Sistem akan cek dulu IHS eksisting di SATUSEHAT sebelum membuat baru (wajib kelurahan cocok persis).</small>`,
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Jalankan Batch',
+        cancelButtonText: 'Batal'
+      })
+      if (!confirm.isConfirmed) return
+
+      this.batchRunning = true
+      try {
+        const res = await satuSehatService.batchSyncNonBabies({ limit: 25 })
+        if (res.data?.success) {
+          this.batchResult = {
+            title: 'Hasil Auto-Sync Batch Pasien Non-Bayi (NIK)',
+            summary: res.data.data?.summary || { processed: 0, created: 0, linked: 0, skipped: 0, failed: 0 },
+            details: res.data.data?.details || []
+          }
+          await this.refreshAll()
+          this.batchModal.show()
+        } else {
+          Swal.fire('Gagal', res.data?.message || 'Batch gagal dijalankan', 'error')
+        }
+      } catch (err) {
+        Swal.fire('Error', err.response?.data?.message || err.message, 'error')
+      } finally {
+        this.batchRunning = false
       }
     },
 

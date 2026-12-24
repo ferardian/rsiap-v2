@@ -19,6 +19,12 @@ export const satuSehatService = {
   registerBabyPatient(data) {
     return api.post('/satusehat/patient/baby/register', data)
   },
+  batchSyncBabies(data) {
+    return api.post('/satusehat/patient/baby/batch-sync', data, { timeout: 180000 })
+  },
+  batchSyncNonBabies(data) {
+    return api.post('/satusehat/patient/nik/batch-sync', data, { timeout: 180000 })
+  },
   deletePatientMapping(noRkmMedis) {
     return api.delete(`/satusehat/patient/mapped/${encodeURIComponent(noRkmMedis)}`)
   },
