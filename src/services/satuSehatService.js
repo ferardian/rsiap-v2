@@ -4,6 +4,24 @@ export const satuSehatService = {
   getEncounter(params) {
     return api.get('/satusehat/encounter', { params })
   },
+  getPatientSummary(params) {
+    return api.get('/satusehat/patient/summary', { params })
+  },
+  getMappedPatients(params) {
+    return api.get('/satusehat/patient/mapped', { params })
+  },
+  getNewbornPatients(params) {
+    return api.get('/satusehat/patient/babies', { params })
+  },
+  searchBabyByMotherNik(data) {
+    return api.post('/satusehat/patient/baby/search', data)
+  },
+  registerBabyPatient(data) {
+    return api.post('/satusehat/patient/baby/register', data)
+  },
+  deletePatientMapping(noRkmMedis) {
+    return api.delete(`/satusehat/patient/mapped/${encodeURIComponent(noRkmMedis)}`)
+  },
   getUnsyncedPatients(params) {
     return api.get('/satusehat/patient/unsynced', { params })
   },
