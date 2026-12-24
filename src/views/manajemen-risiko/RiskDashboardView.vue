@@ -274,35 +274,59 @@
       <!-- Klasifikasi Table -->
       <div class="col-12 col-lg-7">
         <div class="card card-clean shadow-sm border-0 h-100">
-          <div class="card-header d-flex align-items-center justify-content-between">
+          <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div class="d-flex align-items-center gap-2.5">
               <div class="icon-indicator">
                 <i class="fas fa-cubes-stacked"></i>
               </div>
               <div>
                 <h6 class="fw-bold text-slate-800 mb-0" style="font-size: 0.95rem;">Distribusi 11 Klasifikasi Risiko</h6>
-                <small class="text-muted" style="font-size: 0.72rem;">Kamus baku PMKP / KARS</small>
+                <small class="text-muted" style="font-size: 0.72rem;">Klik header kolom atau pilih urutan untuk menyortir</small>
               </div>
             </div>
-            <span class="badge-clean">
-              11 Kategori
-            </span>
+            <div class="d-flex align-items-center gap-2">
+              <select
+                v-model="klasifikasiSortPreset"
+                class="form-select form-select-sm"
+                style="width: auto; font-size: 0.76rem;"
+                @change="applyKlasifikasiPreset"
+              >
+                <option value="default">Urutan Baku (1–11)</option>
+                <option value="total_desc">Total Terbanyak</option>
+                <option value="total_asc">Total Terkecil</option>
+                <option value="ekstrem_desc">Ekstrem Terbanyak</option>
+                <option value="tinggi_desc">Tinggi Terbanyak</option>
+                <option value="nama_asc">Nama A–Z</option>
+              </select>
+            </div>
           </div>
           <div class="card-body p-0">
             <div class="table-responsive">
               <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.85rem;">
                 <thead class="table-light">
                   <tr>
-                    <th class="ps-3">Klasifikasi Risiko</th>
-                    <th class="text-center" style="width: 70px;">Total</th>
-                    <th class="text-center text-danger" style="width: 70px;">Ekstrem</th>
-                    <th class="text-center text-warning" style="width: 70px;">Tinggi</th>
-                    <th class="text-center text-success" style="width: 70px;">Sedang</th>
-                    <th class="text-center text-info" style="width: 70px;">Rendah</th>
+                    <th class="ps-3 sortable-th" @click="toggleKlasifikasiSort('nama_klasifikasi')">
+                      Klasifikasi Risiko <i class="fas ms-1" :class="getKlasifikasiSortIcon('nama_klasifikasi')"></i>
+                    </th>
+                    <th class="text-center sortable-th text-nowrap" style="width: 82px;" @click="toggleKlasifikasiSort('total')">
+                      Total <i class="fas ms-1" :class="getKlasifikasiSortIcon('total')"></i>
+                    </th>
+                    <th class="text-center text-danger sortable-th text-nowrap" style="width: 86px;" @click="toggleKlasifikasiSort('ekstrem')">
+                      Ekstrem <i class="fas ms-1" :class="getKlasifikasiSortIcon('ekstrem')"></i>
+                    </th>
+                    <th class="text-center text-warning-emphasis sortable-th text-nowrap" style="width: 80px;" @click="toggleKlasifikasiSort('tinggi')">
+                      Tinggi <i class="fas ms-1" :class="getKlasifikasiSortIcon('tinggi')"></i>
+                    </th>
+                    <th class="text-center text-success sortable-th text-nowrap" style="width: 82px;" @click="toggleKlasifikasiSort('sedang')">
+                      Sedang <i class="fas ms-1" :class="getKlasifikasiSortIcon('sedang')"></i>
+                    </th>
+                    <th class="text-center text-info sortable-th text-nowrap" style="width: 82px;" @click="toggleKlasifikasiSort('rendah')">
+                      Rendah <i class="fas ms-1" :class="getKlasifikasiSortIcon('rendah')"></i>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="k in stats.by_klasifikasi" :key="k.id_klasifikasi">
+                  <tr v-for="k in sortedByKlasifikasi" :key="k.id_klasifikasi">
                     <td class="ps-3 fw-semibold text-slate-700">
                       {{ k.nama_klasifikasi }}
                     </td>
@@ -324,7 +348,7 @@
                       <span v-else class="text-muted">-</span>
                     </td>
                   </tr>
-                  <tr v-if="!stats.by_klasifikasi?.length">
+                  <tr v-if="!sortedByKlasifikasi.length">
                     <td colspan="6" class="text-center py-4 text-muted">Belum ada data risiko pada filter ini.</td>
                   </tr>
                 </tbody>
@@ -400,7 +424,7 @@
               </div>
               <div>
                 <h6 class="fw-bold text-slate-800 mb-0" style="font-size: 0.95rem;">Jumlah Risk Register per Unit Kerja</h6>
-                <small class="text-muted" style="font-size: 0.72rem;">Rekapitulasi penginputan daftar risiko tiap unit (klik baris untuk memfilter dashboard ke unit tersebut)</small>
+                <small class="text-muted" style="font-size: 0.72rem;">Klik baris unit untuk melihat daftar risiko unit tersebut</small>
               </div>
             </div>
 
@@ -435,8 +459,8 @@
                     v-for="(u, idx) in filteredByUnit"
                     :key="u.kd_departemen"
                     style="cursor: pointer;"
-                    title="Klik untuk memfilter dashboard ke unit ini"
-                    @click="filterByUnitRow(u.kd_departemen)"
+                    title="Klik untuk melihat daftar risiko unit ini"
+                    @click="openUnitRisksModal(u)"
                   >
                     <td class="ps-3 text-center text-muted fw-semibold font-monospace">{{ idx + 1 }}</td>
                     <td>
@@ -485,11 +509,159 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal Daftar Risiko per Unit -->
+    <div v-if="unitModal.show" class="unit-modal-backdrop" @click.self="closeUnitModal">
+      <div class="unit-modal-dialog bg-white rounded-4 shadow-lg overflow-hidden">
+        <!-- Header Light-Modern -->
+        <div class="unit-modal-header px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="unit-modal-icon bg-primary-subtle text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0">
+              <i class="fas fa-hospital-user fa-lg"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="d-flex flex-wrap align-items-center gap-1.5 mb-1">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" style="font-size: 0.7rem;">
+                  {{ unitModal.unit?.total || 0 }} Risiko
+                </span>
+                <span v-if="unitModal.unit?.ekstrem" class="badge bg-danger rounded-pill" style="font-size: 0.7rem;">
+                  Ekstrem: {{ unitModal.unit.ekstrem }}
+                </span>
+                <span v-if="unitModal.unit?.tinggi" class="badge bg-warning text-dark rounded-pill" style="font-size: 0.7rem;">
+                  Tinggi: {{ unitModal.unit.tinggi }}
+                </span>
+                <span v-if="unitModal.unit?.sedang" class="badge bg-success rounded-pill" style="font-size: 0.7rem;">
+                  Sedang: {{ unitModal.unit.sedang }}
+                </span>
+                <span v-if="unitModal.unit?.rendah" class="badge bg-info text-white rounded-pill" style="font-size: 0.7rem;">
+                  Rendah: {{ unitModal.unit.rendah }}
+                </span>
+              </div>
+              <h5 class="mb-0 fw-bold text-slate-800 text-truncate">{{ unitModal.unit?.nama_unit }}</h5>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <select v-model="unitModal.levelFilter" class="form-select form-select-sm" style="width: auto; font-size: 0.78rem;">
+              <option value="">Semua Level</option>
+              <option value="ekstrem">Ekstrem</option>
+              <option value="tinggi">Tinggi</option>
+              <option value="sedang">Sedang</option>
+              <option value="rendah">Rendah</option>
+            </select>
+            <div class="input-group input-group-sm" style="width: 210px;">
+              <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+              <input v-model="unitModal.search" type="text" class="form-control border-start-0" placeholder="Cari risiko di unit ini..." />
+            </div>
+            <button type="button" class="unit-modal-close-btn" @click="closeUnitModal" aria-label="Tutup">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div class="unit-modal-body">
+          <div v-if="unitModal.loading" class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="text-muted small mt-2 mb-0">Memuat daftar risiko unit...</p>
+          </div>
+
+          <div v-else-if="!filteredUnitModalItems.length" class="text-center py-5 text-muted small">
+            <i class="fas fa-inbox fa-2x opacity-25 mb-2 d-block"></i>
+            Tidak ada daftar risiko yang cocok.
+          </div>
+
+          <div v-else class="table-responsive">
+            <table class="table unit-modal-table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th class="ps-4 text-center" style="width: 44px;">No</th>
+                  <th style="min-width: 260px;">Proses Kerja &amp; Identifikasi Risiko</th>
+                  <th style="min-width: 150px;">Klasifikasi &amp; Lingkup</th>
+                  <th class="text-center text-nowrap" style="width: 110px;">Risiko Awal</th>
+                  <th style="min-width: 220px;">Pengendalian &amp; Mitigasi</th>
+                  <th class="text-center text-nowrap" style="width: 110px;">Risiko Sisa</th>
+                  <th class="pe-4" style="min-width: 140px;">Owner &amp; Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, idx) in filteredUnitModalItems" :key="item.id_risiko">
+                  <td class="ps-4 text-center text-muted small fw-semibold font-monospace">{{ idx + 1 }}</td>
+                  <td>
+                    <div class="fw-bold text-slate-800 small lh-sm mb-1">{{ item.proses_kerja }}</div>
+                    <div class="small text-slate-600 lh-sm">{{ item.identifikasi_risiko }}</div>
+                    <div v-if="item.sasaran" class="text-muted mt-1" style="font-size: 0.72rem;">
+                      <i class="fas fa-bullseye text-primary me-1"></i>{{ item.sasaran }}
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge bg-light text-slate-700 border mb-1 d-inline-block" style="font-size: 0.7rem;">
+                      {{ item.klasifikasi?.nama_klasifikasi }}
+                    </span>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      {{ item.ruang_lingkup?.nama_ruang_lingkup }}
+                    </div>
+                  </td>
+                  <td class="text-center">
+                    <div class="fw-bold font-monospace small">{{ item.dampak_awal }} × {{ item.frekuensi_awal }} = {{ item.skor_awal }}</div>
+                    <span class="badge rounded-pill mt-1" :class="getLevelBadgeClass(item.level_awal)" style="font-size: 0.68rem;">
+                      {{ item.level_awal.toUpperCase() }}
+                    </span>
+                  </td>
+                  <td style="font-size: 0.76rem;">
+                    <div v-if="item.rekom_avoid"><strong class="text-danger">Avoid:</strong> {{ item.rekom_avoid }}</div>
+                    <div v-if="item.rekom_mitigasi"><strong class="text-primary">Mitigasi:</strong> {{ item.rekom_mitigasi }}</div>
+                    <div v-if="item.rekom_segregasi"><strong class="text-warning-emphasis">Segregasi:</strong> {{ item.rekom_segregasi }}</div>
+                    <div v-if="item.rekom_administrasi"><strong class="text-info-emphasis">Administrasi:</strong> {{ item.rekom_administrasi }}</div>
+                    <div v-if="item.rekom_retensi"><strong class="text-secondary">Retensi:</strong> {{ item.rekom_retensi }}</div>
+                    <div v-if="item.rekom_transfer"><strong class="text-success">Transfer:</strong> {{ item.rekom_transfer }}</div>
+                  </td>
+                  <td class="text-center">
+                    <template v-if="item.skor_sisa && item.level_sisa">
+                      <div class="fw-bold font-monospace small">{{ item.dampak_sisa }} × {{ item.frekuensi_sisa }} = {{ item.skor_sisa }}</div>
+                      <span class="badge rounded-pill mt-1" :class="getLevelBadgeClass(item.level_sisa)" style="font-size: 0.68rem;">
+                        {{ item.level_sisa.toUpperCase() }}
+                      </span>
+                    </template>
+                    <span v-else class="badge bg-light text-muted border fw-normal" style="font-size: 0.7rem;">Belum dinilai</span>
+                  </td>
+                  <td class="pe-4 small">
+                    <div class="fw-semibold text-slate-800 lh-sm">{{ item.risk_owner?.nama || '-' }}</div>
+                    <span class="badge rounded-pill mt-1 bg-secondary-subtle text-secondary border" style="font-size: 0.68rem;">
+                      {{ item.status_treatment || 'open' }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="unit-modal-footer px-4 py-2.5 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="text-muted small">
+            Menampilkan <strong class="text-dark">{{ filteredUnitModalItems.length }}</strong> dari {{ unitModal.items.length }} risiko unit ini
+          </span>
+          <div class="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-primary rounded-3 px-3"
+              @click="applyUnitFilterFromModal"
+            >
+              <i class="fas fa-filter me-1"></i>Filter Dashboard ke Unit Ini
+            </button>
+            <button type="button" class="btn btn-sm btn-light border rounded-3 px-3" @click="closeUnitModal">
+              Tutup
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import manajemenRisikoService from '../../services/manajemenRisikoService'
 
 const isLoading = ref(false)
@@ -499,6 +671,119 @@ const selectedPeriode = ref(null)
 const selectedUnit = ref('')
 const unitSearch = ref('')
 const stats = ref({})
+
+// Sorting Distribusi 11 Klasifikasi Risiko
+const klasifikasiSort = reactive({ key: 'default', dir: 'desc' })
+const klasifikasiSortPreset = ref('default')
+
+const toggleKlasifikasiSort = (key) => {
+  if (klasifikasiSort.key === key) {
+    klasifikasiSort.dir = klasifikasiSort.dir === 'desc' ? 'asc' : 'desc'
+  } else {
+    klasifikasiSort.key = key
+    klasifikasiSort.dir = key === 'nama_klasifikasi' ? 'asc' : 'desc'
+  }
+  if (klasifikasiSort.key === 'total' && klasifikasiSort.dir === 'desc') klasifikasiSortPreset.value = 'total_desc'
+  else if (klasifikasiSort.key === 'total' && klasifikasiSort.dir === 'asc') klasifikasiSortPreset.value = 'total_asc'
+  else if (klasifikasiSort.key === 'ekstrem' && klasifikasiSort.dir === 'desc') klasifikasiSortPreset.value = 'ekstrem_desc'
+  else if (klasifikasiSort.key === 'tinggi' && klasifikasiSort.dir === 'desc') klasifikasiSortPreset.value = 'tinggi_desc'
+  else if (klasifikasiSort.key === 'nama_klasifikasi' && klasifikasiSort.dir === 'asc') klasifikasiSortPreset.value = 'nama_asc'
+  else klasifikasiSortPreset.value = 'default'
+}
+
+const applyKlasifikasiPreset = () => {
+  const v = klasifikasiSortPreset.value
+  if (v === 'default') { klasifikasiSort.key = 'default'; klasifikasiSort.dir = 'asc' }
+  else if (v === 'total_desc') { klasifikasiSort.key = 'total'; klasifikasiSort.dir = 'desc' }
+  else if (v === 'total_asc') { klasifikasiSort.key = 'total'; klasifikasiSort.dir = 'asc' }
+  else if (v === 'ekstrem_desc') { klasifikasiSort.key = 'ekstrem'; klasifikasiSort.dir = 'desc' }
+  else if (v === 'tinggi_desc') { klasifikasiSort.key = 'tinggi'; klasifikasiSort.dir = 'desc' }
+  else if (v === 'nama_asc') { klasifikasiSort.key = 'nama_klasifikasi'; klasifikasiSort.dir = 'asc' }
+}
+
+const getKlasifikasiSortIcon = (key) => {
+  if (klasifikasiSort.key !== key) return 'fa-sort opacity-50'
+  return klasifikasiSort.dir === 'asc' ? 'fa-sort-up text-primary' : 'fa-sort-down text-primary'
+}
+
+const sortedByKlasifikasi = computed(() => {
+  const list = [...(stats.value.by_klasifikasi || [])]
+  if (klasifikasiSort.key === 'default') return list
+  const { key, dir } = klasifikasiSort
+  const mul = dir === 'asc' ? 1 : -1
+  return list.sort((a, b) => {
+    if (key === 'nama_klasifikasi') {
+      return String(a.nama_klasifikasi || '').localeCompare(String(b.nama_klasifikasi || '')) * mul
+    }
+    const diff = (Number(a[key] || 0) - Number(b[key] || 0)) * mul
+    if (diff !== 0) return diff
+    return (Number(b.total || 0) - Number(a.total || 0))
+  })
+})
+
+// Modal Daftar Risiko per Unit
+const unitModal = reactive({
+  show: false,
+  loading: false,
+  unit: null,
+  items: [],
+  search: '',
+  levelFilter: ''
+})
+
+const filteredUnitModalItems = computed(() => {
+  const q = (unitModal.search || '').trim().toLowerCase()
+  return unitModal.items.filter(item => {
+    if (unitModal.levelFilter && item.level_awal !== unitModal.levelFilter) return false
+    if (q) {
+      const hay = [
+        item.proses_kerja,
+        item.identifikasi_risiko,
+        item.sasaran,
+        item.klasifikasi?.nama_klasifikasi,
+        item.risk_owner?.nama,
+        item.rekom_mitigasi,
+        item.rekom_administrasi
+      ].filter(Boolean).join(' ').toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+const openUnitRisksModal = async (unitObj) => {
+  unitModal.unit = unitObj
+  unitModal.show = true
+  unitModal.loading = true
+  unitModal.items = []
+  unitModal.search = ''
+  unitModal.levelFilter = ''
+  try {
+    const res = await manajemenRisikoService.getAll({
+      id_periode: selectedPeriode.value || undefined,
+      kd_departemen: unitObj.kd_departemen,
+      sort_by: 'skor_awal_desc'
+    })
+    if (res.data?.success) {
+      unitModal.items = res.data.data || []
+    }
+  } catch (err) {
+    console.error('Failed to load unit risks', err)
+  } finally {
+    unitModal.loading = false
+  }
+}
+
+const closeUnitModal = () => {
+  unitModal.show = false
+}
+
+const applyUnitFilterFromModal = () => {
+  if (!unitModal.unit) return
+  selectedUnit.value = unitModal.unit.kd_departemen
+  unitModal.show = false
+  fetchDashboardData()
+}
 
 const filteredByUnit = computed(() => {
   const list = stats.value.by_unit || []
@@ -872,5 +1157,100 @@ onMounted(async () => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.sortable-th {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+.sortable-th:hover {
+  background-color: #e2e8f0 !important;
+}
+
+/* Unit Risk List Modal */
+.unit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  z-index: 1060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.unit-modal-dialog {
+  width: 100%;
+  max-width: 1180px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e2e8f0;
+  animation: unitModalPop 0.18s ease-out;
+}
+@keyframes unitModalPop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.unit-modal-header {
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+.unit-modal-icon {
+  width: 44px;
+  height: 44px;
+}
+.unit-modal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+.unit-modal-close-btn:hover {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+.unit-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  background-color: #ffffff;
+}
+.unit-modal-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.unit-modal-table tbody td {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: top;
+}
+.unit-modal-table tbody tr:hover {
+  background-color: #f8fbff;
+}
+.unit-modal-footer {
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  flex-shrink: 0;
 }
 </style>
