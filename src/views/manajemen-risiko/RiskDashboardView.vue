@@ -165,7 +165,9 @@
                       <td 
                         v-for="f in 5" 
                         :key="f"
-                        :class="['matrix-cell', getCellColorClass(d, f)]"
+                        :class="['matrix-cell', getCellColorClass(d, f), { 'matrix-cell-clickable': stats.matrix_awal?.[`${d}_${f}`] > 0 }]"
+                        :title="stats.matrix_awal?.[`${d}_${f}`] ? `Klik untuk melihat ${stats.matrix_awal[`${d}_${f}`]} risiko (D${d} × F${f} = ${d * f})` : ''"
+                        @click="openMatrixRisksModal('awal', d, f)"
                       >
                         <div class="cell-score">{{ d * f }}</div>
                         <div v-if="stats.matrix_awal?.[`${d}_${f}`]" class="cell-badge">
@@ -202,7 +204,7 @@
           <div class="card-header d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-2.5">
               <div class="icon-indicator">
-                <i class="fas fa-shield-check"></i>
+                <i class="fas fa-shield-halved"></i>
               </div>
               <div>
                 <h6 class="fw-bold text-slate-800 mb-0" style="font-size: 0.95rem;">Matriks Risiko Sisa (Residual)</h6>
@@ -237,7 +239,9 @@
                       <td 
                         v-for="f in 5" 
                         :key="f"
-                        :class="['matrix-cell', getCellColorClass(d, f)]"
+                        :class="['matrix-cell', getCellColorClass(d, f), { 'matrix-cell-clickable': stats.matrix_sisa?.[`${d}_${f}`] > 0 }]"
+                        :title="stats.matrix_sisa?.[`${d}_${f}`] ? `Klik untuk melihat ${stats.matrix_sisa[`${d}_${f}`]} risiko sisa (D${d} × F${f} = ${d * f})` : ''"
+                        @click="openMatrixRisksModal('sisa', d, f)"
                       >
                         <div class="cell-score">{{ d * f }}</div>
                         <div v-if="stats.matrix_sisa?.[`${d}_${f}`]" class="cell-badge">
@@ -557,7 +561,7 @@
         <div class="unit-modal-header px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
           <div class="d-flex align-items-center gap-3 min-w-0">
             <div class="unit-modal-icon bg-primary-subtle text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0">
-              <i class="fas fa-lg" :class="unitModal.mode === 'klasifikasi' ? 'fa-cubes-stacked' : 'fa-hospital-user'"></i>
+              <i class="fas fa-lg" :class="unitModal.mode === 'klasifikasi' ? 'fa-cubes-stacked' : (unitModal.mode === 'matrix' ? 'fa-th' : 'fa-hospital-user')"></i>
             </div>
             <div class="min-w-0">
               <div class="d-flex flex-wrap align-items-center gap-1.5 mb-1">
@@ -616,9 +620,9 @@
               <thead>
                 <tr>
                   <th class="ps-4 text-center" style="width: 44px;">No</th>
-                  <th v-if="unitModal.mode === 'klasifikasi'" style="min-width: 145px;">Unit Kerja</th>
+                  <th v-if="unitModal.mode !== 'unit'" style="min-width: 145px;">Unit Kerja</th>
                   <th style="min-width: 260px;">Proses Kerja &amp; Identifikasi Risiko</th>
-                  <th v-if="unitModal.mode === 'unit'" style="min-width: 150px;">Klasifikasi &amp; Lingkup</th>
+                  <th v-if="unitModal.mode !== 'klasifikasi'" style="min-width: 150px;">Klasifikasi &amp; Lingkup</th>
                   <th class="text-center text-nowrap" style="width: 110px;">Risiko Awal</th>
                   <th style="min-width: 220px;">Pengendalian &amp; Mitigasi</th>
                   <th class="text-center text-nowrap" style="width: 110px;">Risiko Sisa</th>
@@ -628,9 +632,9 @@
               <tbody>
                 <tr v-for="(item, idx) in filteredUnitModalItems" :key="item.id_risiko">
                   <td class="ps-4 text-center text-muted small fw-semibold font-monospace">{{ idx + 1 }}</td>
-                  <td v-if="unitModal.mode === 'klasifikasi'">
+                  <td v-if="unitModal.mode !== 'unit'">
                     <div class="fw-bold text-primary small lh-sm">{{ item.departemen?.nama || item.kd_departemen }}</div>
-                    <div class="text-muted mt-1" style="font-size: 0.7rem;">{{ item.ruang_lingkup?.nama_ruang_lingkup }}</div>
+                    <div v-if="unitModal.mode === 'klasifikasi'" class="text-muted mt-1" style="font-size: 0.7rem;">{{ item.ruang_lingkup?.nama_ruang_lingkup }}</div>
                   </td>
                   <td>
                     <div class="fw-bold text-slate-800 small lh-sm mb-1">{{ item.proses_kerja }}</div>
@@ -639,7 +643,7 @@
                       <i class="fas fa-bullseye text-primary me-1"></i>{{ item.sasaran }}
                     </div>
                   </td>
-                  <td v-if="unitModal.mode === 'unit'">
+                  <td v-if="unitModal.mode !== 'klasifikasi'">
                     <span class="badge bg-light text-slate-700 border mb-1 d-inline-block" style="font-size: 0.7rem;">
                       {{ item.klasifikasi?.nama_klasifikasi }}
                     </span>
@@ -849,6 +853,50 @@ const openKlasifikasiRisksModal = async (klasObj, initialLevel = '') => {
     }
   } catch (err) {
     console.error('Failed to load klasifikasi risks', err)
+  } finally {
+    unitModal.loading = false
+  }
+}
+
+const openMatrixRisksModal = async (type, d, f) => {
+  const count = (type === 'awal' ? stats.value.matrix_awal : stats.value.matrix_sisa)?.[`${d}_${f}`] || 0
+  if (!count) return
+
+  const score = d * f
+  const labelType = type === 'awal' ? 'Risiko Awal (Inheren)' : 'Risiko Sisa (Residual)'
+  unitModal.mode = 'matrix'
+  unitModal.title = `${labelType} — D${d} (${getImpactShort(d)}) × F${f} (${getProbShort(f)}) = ${score}`
+  unitModal.summary = { total: count }
+  unitModal.unit = null
+  unitModal.show = true
+  unitModal.loading = true
+  unitModal.items = []
+  unitModal.search = ''
+  unitModal.levelFilter = ''
+
+  try {
+    const res = await manajemenRisikoService.getAll({
+      id_periode: selectedPeriode.value || undefined,
+      kd_departemen: selectedUnit.value || undefined,
+      sort_by: type === 'awal' ? 'skor_awal_desc' : 'skor_sisa_desc'
+    })
+    if (res.data?.success) {
+      const all = res.data.data || []
+      unitModal.items = all.filter(item =>
+        type === 'awal'
+          ? Number(item.dampak_awal) === d && Number(item.frekuensi_awal) === f
+          : Number(item.dampak_sisa) === d && Number(item.frekuensi_sisa) === f
+      )
+      unitModal.summary = {
+        total: unitModal.items.length,
+        ekstrem: unitModal.items.filter(i => (type === 'awal' ? i.level_awal : i.level_sisa) === 'ekstrem').length,
+        tinggi: unitModal.items.filter(i => (type === 'awal' ? i.level_awal : i.level_sisa) === 'tinggi').length,
+        sedang: unitModal.items.filter(i => (type === 'awal' ? i.level_awal : i.level_sisa) === 'sedang').length,
+        rendah: unitModal.items.filter(i => (type === 'awal' ? i.level_awal : i.level_sisa) === 'rendah').length
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load matrix cell risks', err)
   } finally {
     unitModal.loading = false
   }
@@ -1280,6 +1328,17 @@ onMounted(async () => {
 .clickable-pill:hover {
   transform: scale(1.15);
   filter: brightness(0.92);
+}
+.matrix-cell-clickable {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.matrix-cell-clickable:hover {
+  filter: brightness(0.94);
+  box-shadow: inset 0 0 0 2px rgba(15, 23, 42, 0.35);
+}
+.matrix-cell-clickable:hover .cell-badge {
+  transform: scale(1.12);
 }
 
 /* Unit Risk List Modal */
