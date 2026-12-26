@@ -189,6 +189,16 @@
           <div class="d-flex flex-wrap align-items-center gap-2">
              <h5 class="m-0 fw-bold me-2"><i class="fas fa-list-ul text-primary me-2"></i>Daftar Antrean Online</h5>
              <button 
+               v-if="filteredAntrol.length > 0"
+               class="btn btn-sm btn-success text-nowrap fw-bold rounded-pill px-3 shadow-sm"
+               @click="exportAntrolToExcel"
+               :disabled="loading"
+               title="Export data antrean yang sedang tampil ke Excel (.xlsx)"
+             >
+               <i class="fas fa-file-excel me-1"></i>
+               Export Excel ({{ filteredAntrol.length }})
+             </button>
+             <button 
                v-if="filteredAntrol.length > 0 && canUpdate"
                class="btn btn-sm btn-outline-primary text-nowrap fw-bold rounded-pill px-3 btn-bulk-sync-all" 
                @click="bulkSyncAllShown"
@@ -469,7 +479,15 @@
              </div>
           </div>
         </div>
-        <div class="modal-footer p-3 bg-light border-0">
+        <div class="modal-footer p-3 bg-light border-0 d-flex justify-content-between align-items-center">
+          <button
+            v-if="filteredComparisonData.length > 0"
+            class="btn btn-sm btn-success px-3 fw-bold"
+            @click="exportComparisonToExcel"
+          >
+            <i class="fas fa-file-excel me-1"></i> Export Excel ({{ filteredComparisonData.length }})
+          </button>
+          <span v-else></span>
           <button class="btn btn-secondary px-4 fw-bold" @click="activeComparisonModal = false">Tutup Dashboard</button>
         </div>
       </div>
@@ -719,6 +737,7 @@ import bpjsAntrolService from '@/services/bpjsAntrolService'
 import { useToast } from 'vue-toastification'
 import { useMenuStore } from '@/stores/menu'
 import Swal from 'sweetalert2'
+import * as XLSX from 'xlsx'
 
 const toast = useToast()
 const menuStore = useMenuStore()
@@ -874,6 +893,122 @@ const isUniqueInMatching = (item) => {
 const getDuplicateCount = (item) => {
   const key = item.nokapst || item.no_kartu || ''
   return matchingCardCounts.value[key] || 0
+}
+
+const exportAntrolToExcel = () => {
+  const list = filteredAntrol.value || []
+  if (!list.length) {
+    toast.warning('Tidak ada data yang tampil untuk di-export.')
+    return
+  }
+
+  const rows = list.map((item, idx) => {
+    const sepInfo = item.nokapst ? sepMap.value[item.nokapst] : null
+    const sumber = item.log_bridging?.source || item.sumberdata || '-'
+    const logCode = item.log_bridging
+      ? `${item.log_bridging.code}${item.log_bridging.pesan ? ' - ' + item.log_bridging.pesan : ''}`
+      : '-'
+
+    return {
+      'No': idx + 1,
+      'No. Antrean': item.noantrean || '-',
+      'Kode Booking': item.kodebooking || '-',
+      'Tgl Registrasi': item.tgl_registrasi || filters.tanggal || '-',
+      'Nama Pasien': item.nama_pasien || '-',
+      'No. Kartu BPJS': item.nokapst || '-',
+      'No. RM': item.norekammedis || '-',
+      'Status Daftar': item.stts_daftar || '-',
+      'Status SEP': item.nokapst ? (sepCardSet.value.has(item.nokapst) ? 'Ada SEP' : 'Belum SEP') : '-',
+      'No. SEP': sepInfo?.no_sep || item.no_sep || '-',
+      'User SEP': sepInfo?.user || '-',
+      'Poli': item.kodepoli || '-',
+      'Dokter': item.nama_dokter || '-',
+      'Jam Praktek': item.jampraktek || '-',
+      'Status Layanan': item.status || '-',
+      'Sumber Data': sumber,
+      'Log Bridging': logCode,
+      'Estimasi Dilayani': formatEpoch(item.estimasidilayani),
+      'Keterangan': item.is_duplicate ? 'Data Ganda' : ''
+    }
+  })
+
+  const ws = XLSX.utils.json_to_sheet(rows)
+  ws['!cols'] = [
+    { wch: 5 },  // No
+    { wch: 13 }, // No. Antrean
+    { wch: 24 }, // Kode Booking
+    { wch: 14 }, // Tgl Registrasi
+    { wch: 28 }, // Nama Pasien
+    { wch: 18 }, // No. Kartu BPJS
+    { wch: 10 }, // No. RM
+    { wch: 12 }, // Status Daftar
+    { wch: 12 }, // Status SEP
+    { wch: 22 }, // No. SEP
+    { wch: 18 }, // User SEP
+    { wch: 10 }, // Poli
+    { wch: 28 }, // Dokter
+    { wch: 14 }, // Jam Praktek
+    { wch: 18 }, // Status Layanan
+    { wch: 18 }, // Sumber Data
+    { wch: 22 }, // Log Bridging
+    { wch: 20 }, // Estimasi Dilayani
+    { wch: 14 }  // Keterangan
+  ]
+
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'Antrean Online')
+
+  const datePart = filters.tanggal === filters.tgl_akhir
+    ? filters.tanggal
+    : `${filters.tanggal}_sd_${filters.tgl_akhir}`
+  const poliPart = filters.poli ? `_${filters.poli}` : ''
+  XLSX.writeFile(wb, `BPJS_Antrol_${datePart}${poliPart}.xlsx`)
+  toast.success(`Berhasil export ${rows.length} data Antrean Online ke Excel.`)
+}
+
+const exportComparisonToExcel = () => {
+  const list = filteredComparisonData.value || []
+  if (!list.length) {
+    toast.warning('Tidak ada data perbandingan untuk di-export.')
+    return
+  }
+
+  const tabLabel = comparisonTab.value === 'matching'
+    ? 'Sudah_SEP'
+    : comparisonTab.value === 'no-sep'
+      ? 'Antrol_Belum_SEP'
+      : 'SEP_Tanpa_Antrol'
+
+  const rows = list.map((item, idx) => ({
+    'No': idx + 1,
+    'Nama Pasien': item.nama_pasien || item.pasien?.nm_pasien || '-',
+    'No. Antrean': item.noantrean || '-',
+    'Kode Booking': item.kodebooking || '-',
+    'No. Kartu BPJS': item.nokapst || item.no_kartu || '-',
+    'No. RM': item.norekammedis || '-',
+    'No. Rawat': item.no_rawat || '-',
+    'No. SEP': item.no_sep || '-',
+    'User SEP': item.user || '-',
+    'Status': comparisonTab.value === 'matching'
+      ? (item.status || 'Sudah SEP')
+      : comparisonTab.value === 'no-sep'
+        ? 'Belum SEP'
+        : 'Gagal Antrol'
+  }))
+
+  const ws = XLSX.utils.json_to_sheet(rows)
+  ws['!cols'] = [
+    { wch: 5 }, { wch: 28 }, { wch: 12 }, { wch: 24 },
+    { wch: 18 }, { wch: 10 }, { wch: 20 }, { wch: 22 }, { wch: 18 }, { wch: 16 }
+  ]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, tabLabel)
+
+  const datePart = filters.tanggal === filters.tgl_akhir
+    ? filters.tanggal
+    : `${filters.tanggal}_sd_${filters.tgl_akhir}`
+  XLSX.writeFile(wb, `BPJS_Antrol_${tabLabel}_${datePart}.xlsx`)
+  toast.success(`Berhasil export ${rows.length} data perbandingan ke Excel.`)
 }
 
 const filteredComparisonData = computed(() => {
