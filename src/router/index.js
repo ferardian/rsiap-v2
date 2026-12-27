@@ -728,6 +728,30 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/satusehat/composition-resume',
+    name: 'SatuSehatCompositionResume',
+    component: () => import('../views/satusehat/SatuSehatCompositionResumeView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/satusehat/mapping-keluhan',
+    name: 'SatuSehatMappingKeluhan',
+    component: () => import('../views/satusehat/SatuSehatMappingKeluhanView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/satusehat/anamnesis-asesmen',
+    name: 'SatuSehatAnamnesisAsesmen',
+    component: () => import('../views/satusehat/SatuSehatAnamnesisAsesmenView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/satusehat/mapping-kptl',
+    name: 'SatuSehatMappingKptl',
+    component: () => import('../views/satusehat/SatuSehatMappingKptlView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/satusehat/servicerequest-radiology',
     name: 'SatuSehatServiceRequestRadiology',
     component: () => import('../views/satusehat/SatuSehatServiceRequestRadiologyView.vue'),

@@ -130,6 +130,72 @@ export const satuSehatService = {
     return api.post('/satusehat/diet/send', data)
   },
 
+  // Composition Resume Medis (IGD 97663-9, Ralan 88645-7, Ranap 34105-7)
+  getCompositionResume(params) {
+    return api.get('/satusehat/composition-resume', { params })
+  },
+  previewCompositionResume(noRawat) {
+    return api.get('/satusehat/composition-resume/preview', { params: { no_rawat: noRawat } })
+  },
+  sendCompositionResume(data) {
+    return api.post('/satusehat/composition-resume/send', data, { timeout: 60000 })
+  },
+  syncBatchCompositionResume(data) {
+    return api.post('/satusehat/composition-resume/sync', data, { timeout: 180000 })
+  },
+  getMappingKeluhan(params) {
+    return api.get('/satusehat/mapping-keluhan', { params })
+  },
+  saveMappingKeluhan(data) {
+    return api.post('/satusehat/mapping-keluhan', data)
+  },
+  deleteMappingKeluhan(id) {
+    return api.delete(`/satusehat/mapping-keluhan/${id}`)
+  },
+  testMappingKeluhan(text) {
+    return api.post('/satusehat/mapping-keluhan/test', { text })
+  },
+
+  // Anamnesis & Asesmen (Condition & Observation standalone)
+  getAnamnesisAsesmen(params) {
+    return api.get('/satusehat/anamnesis-asesmen', { params })
+  },
+  previewAnamnesisAsesmen(noRawat) {
+    return api.get('/satusehat/anamnesis-asesmen/preview', { params: { no_rawat: noRawat } })
+  },
+  sendAnamnesisAsesmen(data) {
+    return api.post('/satusehat/anamnesis-asesmen/send', data, { timeout: 60000 })
+  },
+  syncBatchAnamnesisAsesmen(data) {
+    return api.post('/satusehat/anamnesis-asesmen/sync', data, { timeout: 180000 })
+  },
+
+  // Master Mapping KPTL v2.0 ↔ Tindakan & Kamar RSIA
+  getKptlSummary() {
+    return api.get('/satusehat/mapping-kptl/summary')
+  },
+  getKptlMappings(params) {
+    return api.get('/satusehat/mapping-kptl', { params })
+  },
+  searchKptlRef(params) {
+    return api.get('/satusehat/mapping-kptl/ref', { params })
+  },
+  suggestKptl(nama, sumber = 'jns_perawatan') {
+    return api.get('/satusehat/mapping-kptl/suggest', { params: { nama, sumber } })
+  },
+  saveKptlMapping(data) {
+    return api.post('/satusehat/mapping-kptl', data)
+  },
+  verifyKptlMapping(data) {
+    return api.post('/satusehat/mapping-kptl/verify', data)
+  },
+  autoSuggestKptlBatch(data) {
+    return api.post('/satusehat/mapping-kptl/auto-suggest', data, { timeout: 120000 })
+  },
+  deleteKptlMapping(id) {
+    return api.delete(`/satusehat/mapping-kptl/${id}`)
+  },
+
   // Specimen Radiology
   getSpecimenRadiology(params) {
     return api.get('/satusehat/specimen-radiology', { params })
