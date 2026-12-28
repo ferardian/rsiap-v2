@@ -464,11 +464,45 @@
         <pre v-if="showCompJson" class="json-box mt-2">{{ JSON.stringify(detail.composition.payload, null, 2) }}</pre>
         <div v-else class="d-flex flex-column gap-2 mt-2">
           <div v-for="(sec, i) in (detail.composition.payload?.section || [])" :key="i" class="soap-item-row">
-            <div class="d-flex justify-content-between align-items-center">
-              <div class="fw-bold small">{{ sec.title }}</div>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-bold small">{{ sec.title }}</span>
+                <span v-if="sec.code?.coding?.[0]?.code" class="code-badge">{{ sec.code.coding[0].code }}</span>
+              </div>
               <span class="badge bg-light text-dark border extra-small">
                 {{ sec.entry ? `${sec.entry.length} entry` : (sec.section ? `${sec.section.length} sub-section` : 'Narrative') }}
               </span>
+            </div>
+
+            <!-- Direct entries -->
+            <div v-if="sec.entry?.length" class="comp-entries mt-2">
+              <code v-for="(ent, ei) in sec.entry" :key="ei" class="comp-ref-chip">{{ ent.reference }}</code>
+            </div>
+
+            <!-- Direct narrative text -->
+            <div v-if="sec.text?.div" class="small text-dark mt-2 comp-narrative">
+              {{ stripHtml(sec.text.div) }}
+            </div>
+
+            <!-- Nested sub-sections -->
+            <div v-if="sec.section?.length" class="comp-subsections mt-2">
+              <div v-for="(sub, si) in sec.section" :key="si" class="comp-sub-row">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="small fw-semibold text-dark">{{ sub.title }}</span>
+                    <span v-if="sub.code?.coding?.[0]?.code" class="code-badge">{{ sub.code.coding[0].code }}</span>
+                  </div>
+                  <span class="badge extra-small" :class="sub.entry?.length ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-muted border'">
+                    {{ sub.entry?.length ? `${sub.entry.length} entry` : 'Narrative' }}
+                  </span>
+                </div>
+                <div v-if="sub.entry?.length" class="comp-entries mt-1">
+                  <code v-for="(ent, ei) in sub.entry" :key="ei" class="comp-ref-chip">{{ ent.reference }}</code>
+                </div>
+                <div v-else-if="sub.text?.div" class="extra-small text-muted mt-1 comp-narrative">
+                  {{ stripHtml(sub.text.div) }}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -575,6 +609,11 @@ const filters = reactive({
 const pagination = reactive({ current_page: 1, last_page: 1, total: 0 })
 
 const formatRupiah = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID')
+
+const stripHtml = (html) => {
+  if (!html) return ''
+  return String(html).replace(/<[^>]*>/g, '').trim()
+}
 
 const jenisBadgeClass = (jenis) => {
   if (jenis === 'IGD') return 'bg-danger-subtle text-danger border border-danger-subtle'
@@ -941,6 +980,42 @@ onMounted(fetchList)
   font-size: 0.72rem;
   max-height: 460px;
   overflow: auto;
+}
+
+.comp-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.comp-ref-chip {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+  font-size: 0.71rem;
+}
+
+.comp-narrative {
+  white-space: pre-wrap;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.comp-subsections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-left: 0.85rem;
+  border-left: 2px solid #cbd5e1;
+}
+
+.comp-sub-row {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 0.45rem 0.7rem;
 }
 
 .extra-small {
