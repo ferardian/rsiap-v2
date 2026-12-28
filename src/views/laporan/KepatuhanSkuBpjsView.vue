@@ -27,6 +27,12 @@
           </div>
           
           <div class="d-flex flex-wrap gap-2 align-items-center w-100-mobile">
+            <!-- Basis Tanggal -->
+            <select v-model="filters.date_type" class="form-select form-select-sm premium-select-filter" @change="handleFilterChange" title="Pilih acuan filter tanggal">
+              <option value="tglsep">Tgl. SEP</option>
+              <option value="tgl_rencana">Tgl. Rencana Kontrol</option>
+            </select>
+
             <!-- Start Date -->
             <input 
               v-model="filters.start_date" 
@@ -58,13 +64,20 @@
               </option>
             </select>
 
-            <!-- Dokter -->
-            <select v-model="filters.kd_dokter" class="form-select form-select-sm premium-select-filter" @change="handleFilterChange">
-              <option value="">Semua Dokter</option>
-              <option v-for="dr in dokterList" :key="dr.kd_dokter" :value="dr.kd_dokter">
-                {{ dr.nm_dokter }}
-              </option>
-            </select>
+            <!-- Dokter (Searchable) -->
+            <v-select
+              v-model="filters.kd_dokter"
+              :options="dokterOptions"
+              :reduce="dr => dr.kd_dokter"
+              label="nm_dokter"
+              placeholder="Semua Dokter"
+              class="premium-vselect-filter"
+              @update:modelValue="handleFilterChange"
+            >
+              <template #no-options>
+                <span class="small text-muted">Dokter tidak ditemukan</span>
+              </template>
+            </v-select>
 
             <!-- Status Kepatuhan -->
             <select v-model="filters.status" class="form-select form-select-sm premium-select-filter" @change="handleFilterChange">
@@ -731,6 +744,12 @@ const loadImage = (src) => {
 const poliklinikList = ref([])
 const dokterList = ref([])
 
+const dokterOptions = computed(() =>
+  (dokterList.value || []).filter(
+    dr => dr && dr.nm_dokter && dr.nm_dokter.trim() !== '' && dr.nm_dokter.trim() !== '-'
+  )
+)
+
 // Stats & Details State
 const stats = ref({
   overall: { total_sep: 0, total_eligible: 0, patuh: 0, tidak_patuh: 0, rujukan: 0, ranap_belum_pulang: 0 },
@@ -766,6 +785,7 @@ const defaultEndDate = formatDateToYYYYMMDD(today)
 
 // Filters State
 const filters = reactive({
+  date_type: 'tglsep',
   start_date: defaultStartDate,
   end_date: defaultEndDate,
   jnspelayanan: 'all',
@@ -948,10 +968,11 @@ const fetchData = async (page = 1) => {
   loading.value = true
   try {
     const params = {
+      date_type: filters.date_type,
       start_date: filters.start_date,
       end_date: filters.end_date,
       kd_poli: filters.kd_poli,
-      kd_dokter: filters.kd_dokter,
+      kd_dokter: filters.kd_dokter || '',
       jnspelayanan: filters.jnspelayanan,
       status: filters.status
     }
@@ -1079,10 +1100,11 @@ const getComplianceBadgeLabel = (item) => {
 const exportToExcel = async () => {
   try {
     const params = {
+      date_type: filters.date_type,
       start_date: filters.start_date,
       end_date: filters.end_date,
       kd_poli: filters.kd_poli,
-      kd_dokter: filters.kd_dokter,
+      kd_dokter: filters.kd_dokter || '',
       jnspelayanan: filters.jnspelayanan,
       status: filters.status,
       limit: 2000
@@ -1139,10 +1161,11 @@ const exportToExcel = async () => {
 const exportToPDF = async () => {
   try {
     const params = {
+      date_type: filters.date_type,
       start_date: filters.start_date,
       end_date: filters.end_date,
       kd_poli: filters.kd_poli,
-      kd_dokter: filters.kd_dokter,
+      kd_dokter: filters.kd_dokter || '',
       jnspelayanan: filters.jnspelayanan,
       status: filters.status,
       limit: 500
@@ -1180,7 +1203,8 @@ const exportToPDF = async () => {
     doc.setFont('Helvetica', 'normal')
     doc.setFontSize(8.5)
     doc.setTextColor(100, 116, 139)
-    doc.text(`Periode Laporan: ${formatDateOnly(filters.start_date)} s.d. ${formatDateOnly(filters.end_date)}`, pageWidth / 2, kopH + 15, { align: 'center' })
+    const basisLabel = filters.date_type === 'tgl_rencana' ? 'Tgl. Rencana Kontrol' : 'Tgl. SEP'
+    doc.text(`Periode Laporan (${basisLabel}): ${formatDateOnly(filters.start_date)} s.d. ${formatDateOnly(filters.end_date)}`, pageWidth / 2, kopH + 15, { align: 'center' })
 
     const tableData = exportData.map((item, index) => [
       index + 1,
@@ -1297,6 +1321,89 @@ onMounted(() => {
 
 .premium-select-filter {
   width: 155px !important;
+}
+
+.premium-vselect-filter {
+  min-width: 215px;
+  max-width: 240px;
+  font-size: 0.8rem;
+}
+
+.premium-vselect-filter :deep(.vs__dropdown-toggle) {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s ease;
+}
+
+.premium-vselect-filter :deep(.vs__selected-options) {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  padding: 0;
+}
+
+.premium-vselect-filter :deep(.vs__selected) {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 155px;
+}
+
+.premium-vselect-filter :deep(.vs__search),
+.premium-vselect-filter :deep(.vs__search:focus) {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  color: #334155;
+  line-height: 1.2;
+}
+
+.premium-vselect-filter :deep(.vs__search::placeholder) {
+  color: #334155;
+  opacity: 1;
+}
+
+.premium-vselect-filter :deep(.vs__actions) {
+  padding: 0 2px;
+}
+
+.premium-vselect-filter :deep(.vs__clear) {
+  display: flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
+.premium-vselect-filter.vs--open :deep(.vs__dropdown-toggle) {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.premium-vselect-filter :deep(.vs__dropdown-menu) {
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  font-size: 0.8rem;
+  min-width: 240px;
+  z-index: 1050;
+}
+
+.premium-vselect-filter :deep(.vs__dropdown-option) {
+  padding: 6px 12px;
+}
+
+.premium-vselect-filter :deep(.vs__dropdown-option--highlight) {
+  background-color: #2563eb;
+  color: #ffffff;
 }
 
 .premium-input-search {
