@@ -752,6 +752,18 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    path: '/satusehat/billing-klaim',
+    name: 'SatuSehatBillingKlaim',
+    component: () => import('../views/satusehat/SatuSehatBillingKlaimView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/satusehat/console-klaim',
+    name: 'SatuSehatConsoleKlaim',
+    component: () => import('../views/satusehat/SatuSehatConsoleKlaimView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/satusehat/servicerequest-radiology',
     name: 'SatuSehatServiceRequestRadiology',
     component: () => import('../views/satusehat/SatuSehatServiceRequestRadiologyView.vue'),

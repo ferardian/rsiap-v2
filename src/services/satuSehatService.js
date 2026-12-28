@@ -196,6 +196,31 @@ export const satuSehatService = {
     return api.delete(`/satusehat/mapping-kptl/${id}`)
   },
 
+  // Billing Klaim (Account + PATCH Encounter + ChargeItem + Invoice)
+  getBillingKlaim(params) {
+    return api.get('/satusehat/billing-klaim', { params })
+  },
+  previewBillingKlaim(noRawat) {
+    return api.get('/satusehat/billing-klaim/preview', { params: { no_rawat: noRawat } })
+  },
+  sendBillingKlaim(data) {
+    return api.post('/satusehat/billing-klaim/send', data, { timeout: 120000 })
+  },
+  syncBatchBillingKlaim(data) {
+    return api.post('/satusehat/billing-klaim/sync', data, { timeout: 300000 })
+  },
+
+  // Console Klaim All-in-One (Preview Klaim & RME)
+  getConsoleKlaimList(params) {
+    return api.get('/satusehat/console-klaim', { params })
+  },
+  getConsoleKlaimDetail(noRawat) {
+    return api.get('/satusehat/console-klaim/detail', { params: { no_rawat: noRawat } })
+  },
+  syncConsoleKlaimMissing(data) {
+    return api.post('/satusehat/console-klaim/sync-missing', data, { timeout: 180000 })
+  },
+
   // Specimen Radiology
   getSpecimenRadiology(params) {
     return api.get('/satusehat/specimen-radiology', { params })

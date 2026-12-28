@@ -7,10 +7,10 @@
           <i class="fas fa-notes-medical"></i>
         </div>
         <div>
-          <h2 class="page-title">Anamnesis &amp; Asesmen (SOAP — SATUSEHAT)</h2>
+          <h2 class="page-title">Anamnesis, Asesmen &amp; Resume Klinis (SOAP — SATUSEHAT)</h2>
           <p class="page-subtitle">
-            Pengiriman mandiri <code>Condition</code> Anamnesis (<code>chief-complaint</code>, <code>previous-condition</code>)
-            &amp; <code>Observation</code> (Asesmen Awal IGD <code>97667-0</code>, Skrining <code>TK000129</code>, Fungsional <code>47420-5</code>)
+            Pengiriman terpadu <code>Condition</code> (Keluhan, Riwayat, Kondisi Pulang), <code>Observation</code> (Asesmen, Skrining, Fungsional),
+            <code>FamilyMemberHistory</code> (RPK), <code>ClinicalImpression</code> (Rasional &amp; Prognosis), &amp; <code>ServiceRequest</code> (Kontrol/Rujukan)
           </p>
         </div>
       </div>
@@ -30,31 +30,32 @@
       <div class="kpi-card">
         <div class="kpi-label">Kunjungan (Enc OK)</div>
         <div class="kpi-value text-dark">{{ summary.total }}</div>
+        <div class="kpi-sub">Total siap sync</div>
       </div>
       <div class="kpi-card kpi-blue">
-        <div class="kpi-label">Keluhan Utama</div>
-        <div class="kpi-value">{{ summary.keluhan }}</div>
-        <div class="kpi-sub">Condition chief-complaint</div>
-      </div>
-      <div class="kpi-card kpi-indigo">
-        <div class="kpi-label">Riwayat Penyakit</div>
-        <div class="kpi-value">{{ summary.riwayat }}</div>
-        <div class="kpi-sub">Condition 392521001</div>
-      </div>
-      <div class="kpi-card kpi-red">
-        <div class="kpi-label">Asesmen Awal IGD</div>
-        <div class="kpi-value">{{ summary.asesmen }}</div>
-        <div class="kpi-sub">Observation 97667-0</div>
+        <div class="kpi-label">Keluhan &amp; Riwayat</div>
+        <div class="kpi-value">{{ summary.keluhan }} <small class="fs-6 text-muted">/ {{ summary.riwayat }}</small></div>
+        <div class="kpi-sub">Chief &amp; Prev Condition</div>
       </div>
       <div class="kpi-card kpi-amber">
-        <div class="kpi-label">Skrining</div>
-        <div class="kpi-value">{{ summary.skrining }}</div>
-        <div class="kpi-sub">Observation TK000129</div>
+        <div class="kpi-label">Riwayat Keluarga</div>
+        <div class="kpi-value">{{ summary.family_history }}</div>
+        <div class="kpi-sub">FamilyMemberHistory</div>
       </div>
       <div class="kpi-card kpi-teal">
-        <div class="kpi-label">Fungsional</div>
-        <div class="kpi-value">{{ summary.fungsional }}</div>
-        <div class="kpi-sub">Observation 47420-5</div>
+        <div class="kpi-label">Skrining &amp; Fungsional</div>
+        <div class="kpi-value">{{ summary.skrining }} <small class="fs-6 text-muted">/ {{ summary.fungsional }}</small></div>
+        <div class="kpi-sub">Observation TK000129 &amp; 47420-5</div>
+      </div>
+      <div class="kpi-card kpi-indigo">
+        <div class="kpi-label">Rasional &amp; Prognosis</div>
+        <div class="kpi-value">{{ summary.rasional_klinis }} <small class="fs-6 text-muted">/ {{ summary.prognosis }}</small></div>
+        <div class="kpi-sub">ClinicalImpression</div>
+      </div>
+      <div class="kpi-card kpi-red">
+        <div class="kpi-label">Pulang &amp; RTL Kontrol</div>
+        <div class="kpi-value">{{ summary.kondisi_pulang }} <small class="fs-6 text-muted">/ {{ summary.rtl_kontrol }}</small></div>
+        <div class="kpi-sub">Condition &amp; ServiceRequest</div>
       </div>
     </div>
 
@@ -112,7 +113,7 @@
             <tr>
               <th style="width: 170px;">No. Rawat &amp; Tgl</th>
               <th>Pasien &amp; Layanan</th>
-              <th>Status 5 Resource Anamnesis &amp; Asesmen</th>
+              <th>Status Sub-Resource Klinis &amp; Resume</th>
               <th style="width: 175px;" class="text-end">Aksi</th>
             </tr>
           </thead>
@@ -154,6 +155,10 @@
                     <i class="fas" :class="row.id_condition_riwayat ? 'fa-check-circle' : 'fa-circle'"></i>
                     Riwayat
                   </span>
+                  <span class="res-pill" :class="row.id_family_history ? 'pill-ok' : 'pill-wait'" :title="row.id_family_history || 'RPK kosong / belum dikirim'">
+                    <i class="fas" :class="row.id_family_history ? 'fa-check-circle' : 'fa-circle'"></i>
+                    RPK
+                  </span>
                   <span
                     v-if="row.jenis_layanan === 'IGD'"
                     class="res-pill"
@@ -170,6 +175,22 @@
                   <span class="res-pill" :class="row.id_obs_fungsional ? 'pill-ok' : 'pill-wait'" :title="row.id_obs_fungsional || 'Belum dikirim'">
                     <i class="fas" :class="row.id_obs_fungsional ? 'fa-check-circle' : 'fa-circle'"></i>
                     Fungsional
+                  </span>
+                  <span class="res-pill" :class="row.id_clinical_impression ? 'pill-ok' : 'pill-wait'" :title="row.id_clinical_impression || 'Rasional Klinis belum dikirim'">
+                    <i class="fas" :class="row.id_clinical_impression ? 'fa-check-circle' : 'fa-circle'"></i>
+                    Rasional
+                  </span>
+                  <span class="res-pill" :class="row.id_prognosis ? 'pill-ok' : 'pill-wait'" :title="row.id_prognosis || 'Prognosis belum dikirim'">
+                    <i class="fas" :class="row.id_prognosis ? 'fa-check-circle' : 'fa-circle'"></i>
+                    Prognosis
+                  </span>
+                  <span class="res-pill" :class="row.id_condition_pulang ? 'pill-ok' : 'pill-wait'" :title="row.id_condition_pulang || 'Kondisi Pulang belum dikirim'">
+                    <i class="fas" :class="row.id_condition_pulang ? 'fa-check-circle' : 'fa-circle'"></i>
+                    Pulang
+                  </span>
+                  <span class="res-pill" :class="row.id_servicerequest_rtl ? 'pill-ok' : 'pill-wait'" :title="row.id_servicerequest_rtl || 'Kontrol / Rujukan belum dikirim'">
+                    <i class="fas" :class="row.id_servicerequest_rtl ? 'fa-check-circle' : 'fa-circle'"></i>
+                    RTL/Kontrol
                   </span>
                 </div>
               </td>
@@ -248,7 +269,7 @@
             <div v-for="item in previewModal.data.items" :key="item.key" class="resource-card">
               <div class="resource-card-head">
                 <div>
-                  <span class="badge me-2" :class="item.resource_type === 'Condition' ? 'bg-primary' : 'bg-info text-dark'">
+                  <span class="badge me-2" :class="resourceBadgeClass(item.resource_type)">
                     {{ item.resource_type }}
                   </span>
                   <span class="fw-bold">{{ item.label }}</span>
@@ -348,7 +369,21 @@ const summary = reactive({
   asesmen: 0,
   skrining: 0,
   fungsional: 0,
+  family_history: 0,
+  rasional_klinis: 0,
+  prognosis: 0,
+  kondisi_pulang: 0,
+  rtl_kontrol: 0,
 })
+
+const resourceBadgeClass = (rt) => {
+  if (rt === 'Condition') return 'bg-primary'
+  if (rt === 'Observation') return 'bg-info text-dark'
+  if (rt === 'FamilyMemberHistory') return 'bg-warning text-dark'
+  if (rt === 'ClinicalImpression') return 'bg-purple-subtle text-purple border'
+  if (rt === 'ServiceRequest') return 'bg-success'
+  return 'bg-secondary'
+}
 
 const filters = reactive({
   tglAwal: today,
